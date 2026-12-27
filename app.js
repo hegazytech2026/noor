@@ -355,27 +355,39 @@ let DAILY = null;
 
 /* ---------------- مواقيت الصلاة ---------------- */
 const PRAYER_CITIES = [
-  ['cairo','القاهرة','Cairo','Egypt',5],
-  ['alex','الإسكندرية','Alexandria','Egypt',5],
-  ['giza','الجيزة','Giza','Egypt',5],
-  ['mansoura','المنصورة','Mansoura','Egypt',5],
-  ['asyut','أسيوط','Asyut','Egypt',5],
-  ['makkah','مكة المكرمة','Makkah','Saudi Arabia',4],
-  ['madinah','المدينة المنورة','Medina','Saudi Arabia',4],
-  ['riyadh','الرياض','Riyadh','Saudi Arabia',4],
-  ['dubai','دبي','Dubai','United Arab Emirates',16],
-  ['doha','الدوحة','Doha','Qatar',10],
-  ['kuwait','الكويت','Kuwait City','Kuwait',9],
-  ['amman','عمّان','Amman','Jordan',23],
-  ['tunis','تونس','Tunis','Tunisia',18],
-  ['algiers','الجزائر','Algiers','Algeria',19],
-  ['rabat','الرباط','Rabat','Morocco',21],
-  ['istanbul','إستانبول','Istanbul','Turkey',13],
-  ['london','لندن','London','United Kingdom',3],
-  ['paris','باريس','Paris','France',12],
-  ['newyork','نيويورك','New York','United States',2],
-  ['kualalumpur','كوالالمبور','Kuala Lumpur','Malaysia',17],
-  ['jakarta','جاكرتا','Jakarta','Indonesia',20]
+  // محافظات مصر — الهيئة المصرية العامة للمساحة (method 5)
+  { id:'cairo', name:'القاهرة', lat:30.0444, lon:31.2357, method:5, g:'eg' },
+  { id:'giza', name:'الجيزة', lat:30.0131, lon:31.2089, method:5, g:'eg' },
+  { id:'alex', name:'الإسكندرية', lat:31.2001, lon:29.9187, method:5, g:'eg' },
+  { id:'qalyubia', name:'القليوبية', lat:30.4667, lon:31.1833, method:5, g:'eg' },
+  { id:'sharqia', name:'الشرقية', lat:30.5877, lon:31.5020, method:5, g:'eg' },
+  { id:'daqahlia', name:'الدقهلية', lat:31.0409, lon:31.3785, method:5, g:'eg' },
+  { id:'gharbia', name:'الغربية', lat:30.7865, lon:31.0004, method:5, g:'eg' },
+  { id:'menoufia', name:'المنوفية', lat:30.5543, lon:31.0100, method:5, g:'eg' },
+  { id:'kafrelsheikh', name:'كفر الشيخ', lat:31.1107, lon:30.9388, method:5, g:'eg' },
+  { id:'beheira', name:'البحيرة', lat:31.0341, lon:30.4682, method:5, g:'eg' },
+  { id:'damietta', name:'دمياط', lat:31.4165, lon:31.8133, method:5, g:'eg' },
+  { id:'portsaid', name:'بورسعيد', lat:31.2653, lon:32.3019, method:5, g:'eg' },
+  { id:'ismailia', name:'الإسماعيلية', lat:30.6043, lon:32.2715, method:5, g:'eg' },
+  { id:'suez', name:'السويس', lat:29.9668, lon:32.5498, method:5, g:'eg' },
+  { id:'nsinai', name:'شمال سيناء', lat:31.1316, lon:33.7984, method:5, g:'eg' },
+  { id:'ssinai', name:'جنوب سيناء', lat:28.2410, lon:33.6222, method:5, g:'eg' },
+  { id:'benisuef', name:'بني سويف', lat:29.0661, lon:31.0994, method:5, g:'eg' },
+  { id:'fayoum', name:'الفيوم', lat:29.3084, lon:30.8428, method:5, g:'eg' },
+  { id:'minya', name:'المنيا', lat:28.1099, lon:30.7503, method:5, g:'eg' },
+  { id:'asyut', name:'أسيوط', lat:27.1809, lon:31.1837, method:5, g:'eg' },
+  { id:'sohag', name:'سوهاج', lat:26.5591, lon:31.6957, method:5, g:'eg' },
+  { id:'qena', name:'قنا', lat:26.1551, lon:32.7160, method:5, g:'eg' },
+  { id:'luxor', name:'الأقصر', lat:25.6872, lon:32.6396, method:5, g:'eg' },
+  { id:'aswan', name:'أسوان', lat:24.0889, lon:32.8998, method:5, g:'eg' },
+  { id:'redsea', name:'البحر الأحمر', lat:27.2579, lon:33.8116, method:5, g:'eg' },
+  { id:'newvalley', name:'الوادي الجديد', lat:25.4514, lon:30.5464, method:5, g:'eg' },
+  { id:'matrouh', name:'مطروح', lat:31.3543, lon:27.2373, method:5, g:'eg' },
+  // السعودية — أم القرى (method 4)
+  { id:'makkah', name:'مكة المكرمة', lat:21.4225, lon:39.8262, method:4, g:'sa' },
+  { id:'madinah', name:'المدينة المنورة', lat:24.4672, lon:39.6111, method:4, g:'sa' },
+  { id:'riyadh', name:'الرياض', lat:24.7136, lon:46.6753, method:4, g:'sa' },
+  { id:'jeddah', name:'جدة', lat:21.4858, lon:39.1925, method:4, g:'sa' }
 ];
 const PRAYER_KEYS = [['Fajr','الفجر'],['Sunrise','الشروق'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']];
 let PRAYER = null, prayerTimer = null;
@@ -391,7 +403,7 @@ function toArTime(v) {
 function prayerCity() {
   let id = 'cairo';
   try { id = localStorage.getItem('noor-city') || 'cairo'; } catch (e) {}
-  return PRAYER_CITIES.find(c => c[0] === id) || PRAYER_CITIES[0];
+  return PRAYER_CITIES.find(c => c.id === id) || PRAYER_CITIES[0];
 }
 function dstr(d) { return pad2(d.getDate()) + '-' + pad2(d.getMonth() + 1) + '-' + d.getFullYear(); }
 function nextPrayer() {
@@ -430,22 +442,23 @@ async function loadPrayer() {
   const c = prayerCity();
   const sel = $('#prayer-city');
   if (sel && !sel.options.length) {
-    sel.innerHTML = PRAYER_CITIES.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('');
-    sel.value = c[0];
+    const grp = (label, g) => '<optgroup label="' + label + '">' +
+      PRAYER_CITIES.filter(x => x.g === g).map(x => '<option value="' + x.id + '">' + x.name + '</option>').join('') + '</optgroup>';
+    sel.innerHTML = grp('مصر', 'eg') + grp('السعودية', 'sa');
+    sel.value = c.id;
     sel.onchange = async () => {
       try { localStorage.setItem('noor-city', sel.value); } catch (e) {}
       PRAYER = null;
       await loadPrayer();
     };
-  } else if (sel) sel.value = c[0];
+  } else if (sel) sel.value = c.id;
   const today = dstr(new Date());
-  const key = 'noor-prayer-' + c[0] + '-' + today;
+  const key = 'noor-prayer-' + c.id + '-' + today;
   let data = null;
   try { data = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
   if (!data) {
     try {
-      const u = 'https://api.aladhan.com/v1/timingsByCity?city=' + encodeURIComponent(c[2]) +
-        '&country=' + encodeURIComponent(c[3]) + '&method=' + c[4] + '&date=' + today;
+      const u = 'https://api.aladhan.com/v1/timings/' + today + '?latitude=' + c.lat + '&longitude=' + c.lon + '&method=' + c.method;
       const r = await fetch(u, { cache: 'no-store' });
       const j = await r.json();
       const t = j && j.data && j.data.timings;
