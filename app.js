@@ -393,7 +393,8 @@ function toArTime(v) {
   const pr = v.split(':'); let h = +pr[0]; const m = +pr[1];
   const ap = h < 12 ? 'ص' : 'م';
   let h12 = h % 12; if (h12 === 0) h12 = 12;
-  return arNum(h12) + ':' + (m < 10 ? '٠' + arNum(m) : arNum(m)) + ' ' + ap;
+  // أرقام لاتينية عشان ٥ ما تتقريش صفر
+  return pad2(h12) + ':' + pad2(m) + ' ' + ap;
 }
 function prayerCity() {
   let id = 'cairo';
@@ -804,8 +805,10 @@ async function renderHome() {
         ' • <a href="#surah/' + v.s + '/' + v.a + '" style="color:var(--gold)">افتح السورة</a>';
     } catch (e) { toast(e.message); }
   };
-  show(pick());
-  $('#btn-random').onclick = () => show(pick());
+  if ($('#random-ayah')) {
+    show(pick());
+    $('#btn-random').onclick = () => show(pick());
+  }
   renderDaily();
   const di = $('#daily-img'); if (di) di.onclick = openImgSheet;
   const ic = $('#img-close'); if (ic) ic.onclick = () => { $('#img-sheet').hidden = true; };
