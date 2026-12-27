@@ -1284,7 +1284,7 @@ async function playFromKey(key, follow) {
   await Player.play(s, a, 0, r.to, () => {
     setMushPlayBtn(false);
     if (MUSHAF.follow && MUSHAF.mode === 'page' && MUSHAF.page < 604) { location.hash = '#mushaf/' + (MUSHAF.page + 1); }
-  }, k => markPlaying(k));
+  }, k => markPlaying(s + ':' + k));
   setMushPlayBtn(Player.state === 'playing');
 }
 
