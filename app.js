@@ -72,11 +72,22 @@ async function getSurahText(n) {
   return SURAH_TEXT[n];
 }
 
+function cleanText(x) {
+  if (x === null || x === undefined) return '';
+  let t = String(x);
+  t = t.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, ' ');
+  t = t.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
+       .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&apos;/gi, "'")
+       .replace(/&#x([0-9a-fA-F]+);/g, (m, h) => String.fromCharCode(parseInt(h, 16)))
+       .replace(/&#(\d+);/g, (m, d) => String.fromCharCode(+d));
+  return t.replace(/\s+/g, ' ').trim();
+}
+
 async function getTafsirSurah(n) {
   if (TAFSIR_TEXT[n]) return TAFSIR_TEXT[n];
   const d = await apiGet(QURAN_API + '/tafsirs/16/by_chapter/' + n + '?per_page=300', 'تفسير سورة ' + n);
   const map = {};
-  (d.tafsirs || []).forEach(t => { const a = +(t.verse_key || '').split(':')[1]; if (a) map[a] = (t.text || '').trim(); });
+  (d.tafsirs || []).forEach(t => { const a = +(t.verse_key || '').split(':')[1]; if (a) map[a] = cleanText(t.text); });
   TAFSIR_TEXT[n] = map;
   return map;
 }
@@ -828,7 +839,7 @@ function drawPage(ctx, W, H, page, progress, fade) {
     ctx.fillStyle = 'rgba(244,240,228,.95)';
     ctx.shadowColor = 'rgba(0,0,0,.75)';
     ctx.shadowBlur = ts * 0.35;
-    const tLines = wrapLines(ctx, page.seg.tafsir, L.maxW);
+    const tLines = wrapLines(ctx, cleanText(page.seg.tafsir), L.maxW);
     let take = tLines.slice(0, 3);
     if (tLines.length > 3) {
       let last = take[2];
@@ -1508,14 +1519,14 @@ async function refreshPreview() {
       const texts = await getSurahText(s);
       let taf = '';
       if (studio.showTafsir) { try { const m = await getTafsirSurah(s); taf = m[a] || ''; } catch (e) { taf = ''; } }
-      seg = { text: texts[a - 1], tafsir: taf, top: 'سورة ' + sura.name, ref: 'سورة ' + sura.name + ' — الآية ' + toAr(a), bg: firstBg() };
+      seg = { text: cleanText(texts[a - 1]), tafsir: cleanText(taf), top: 'سورة ' + sura.name, ref: 'سورة ' + sura.name + ' — الآية ' + toAr(a), bg: firstBg() };
     } else if (studio.kind === 'dua') {
       const d = DUAS.find(x => x.id === (studio.dua && studio.dua.id)) || DUAS[0];
-      seg = { text: d.t, top: d.kind === 'quran' ? 'دعاء من القرآن' : 'دعاء من السنة', ref: d.s, bg: studio.bg };
+      seg = { text: cleanText(d.t), top: d.kind === 'quran' ? 'دعاء من القرآن' : 'دعاء من السنة', ref: d.s, bg: studio.bg };
     } else {
       const b = await getBook(studio.hadith.key).catch(() => null);
       const h = b && (b.items.find(x => x.n === +studio.hadith.num) || b.items[0]);
-      seg = h ? { text: h.t, top: b.chapters[h.b] || b.name, ref: b.name + ' — حديث ' + toAr(h.n), grade: gradeLine(h.g), bg: studio.bg }
+      seg = h ? { text: cleanText(h.t), top: b.chapters[h.b] || b.name, ref: b.name + ' — حديث ' + toAr(h.n), grade: gradeLine(h.g), bg: studio.bg }
               : { text: 'حديث', top: 'اختيار حديث', ref: '', bg: studio.bg };
     }
   } catch (e) {
