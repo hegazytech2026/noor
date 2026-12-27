@@ -1519,7 +1519,8 @@ function ayDrawLine(ctx, line, cx, y, size, gold, txtColor, weight, famStr) {
   ctx.textAlign = 'right';
   ctx.font = (weight || '700') + ' ' + size + 'px ' + F;
   /* السطر كله يتّرسم مرة واحدة عشان ترتيب الكلمات والتشكيل يطلع مظبوط زي المصحف */
-  const parts = line.map(p => p.s);
+  /* الأرقام بنحط حواليها مسافة زيادة عشان الدايرة تلاقي مكانها */
+  const parts = line.map(p => p.k === 'n' ? (' ' + p.s + ' ') : p.s);
   const str = parts.join(' ');
   const totalW = ctx.measureText(str).width;
   const right = cx + totalW / 2;
@@ -1530,13 +1531,12 @@ function ayDrawLine(ctx, line, cx, y, size, gold, txtColor, weight, famStr) {
   const badges = [];
   for (let i = 0; i < parts.length; i++) {
     const before = prefix + (i ? ' ' : '');
-    const withDigit = before + parts[i];
     if (line[i].k === 'n') {
-      const xr = right - ctx.measureText(before).width;
-      const xl = right - ctx.measureText(withDigit).width;
-      badges.push({ s: parts[i], xr: xr, xl: xl });
+      const xr = right - ctx.measureText(before + ' ').width;
+      const xl = right - ctx.measureText(before + ' ' + line[i].s).width;
+      badges.push({ s: line[i].s, xr: xr, xl: xl });
     }
-    prefix = withDigit;
+    prefix = before + parts[i];
   }
   const r0 = size * 0.31;
   badges.forEach(b => {
