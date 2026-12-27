@@ -1574,14 +1574,14 @@ function fitText(ctx, text, L, startSize, minSize) {
     ctx.font = '700 ' + s + 'px ' + fam();
     const lay = ayLayout(ctx, text, L.maxW, s, '700', fam());
     const lines = lay.lines;
-    const lh = s * 1.95;
+    const lh = s * 2.45;
     if (lines.length * lh <= (L.textBottom - L.textTop)) return { size: s, lines, lh };
   }
   return null;
 }
 function paginate(ctx, text, L, size) {
   ctx.font = '700 ' + size + 'px ' + fam();
-  const lh = size * 1.95;
+  const lh = size * 2.45;
   const per = Math.max(1, Math.floor((L.textBottom - L.textTop) / lh));
   const lines = ayLayout(ctx, text, L.maxW, size, '700', fam()).lines;
   const pages = [];
@@ -2299,7 +2299,7 @@ async function runStudio(record, resumeFrom) {
     canvas.width = W; canvas.height = H;
     const L = layoutBox(W, H);
     try { await document.fonts.load('700 100px Amiri'); await document.fonts.load('400 100px CairoUI'); } catch (e) {}
-    const startSize = Math.round((+studio.fontSize || Math.round(W * 0.105)) * (+studio.ayahScale || 100) / 100);
+    const startSize = Math.round((+studio.fontSize || Math.round(W * 0.085)) * (+studio.ayahScale || 100) / 100);
     const minSize = Math.round(W * 0.040);
 
     const pages = [];
@@ -2690,7 +2690,7 @@ async function refreshPreview() {
   canvas.width = W; canvas.height = H;
   const L = layoutBox(W, H);
   try { await document.fonts.load('700 100px Amiri'); await document.fonts.load('400 100px CairoUI'); } catch (e) {}
-  const startSize = Math.round((+studio.fontSize || Math.round(W * 0.105)) * (+studio.ayahScale || 100) / 100);
+  const startSize = Math.round((+studio.fontSize || Math.round(W * 0.085)) * (+studio.ayahScale || 100) / 100);
   const minSize = Math.round(W * 0.040);
   let seg;
   try {
