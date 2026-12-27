@@ -1513,40 +1513,53 @@ function ayLayout(ctx, text, maxW, size, weight, famStr) {
 }
 function ayDrawLine(ctx, line, cx, y, size, gold, txtColor, weight, famStr) {
   if (!line || !line.length) return;
-  const gap = size * 0.22;
-  const space = ctx.measureText(' ').width;
-  let lineW = 0;
-  line.forEach((t, i) => { lineW += t.w + (i ? space : 0); });
-  let x = cx + lineW / 2;
+  const F = famStr || 'Amiri, serif';
   const pA = ctx.textAlign, pD = ctx.direction, pF = ctx.fillStyle, pFont = ctx.font;
   ctx.direction = 'rtl';
   ctx.textAlign = 'right';
-  for (let i = 0; i < line.length; i++) {
-    const t = line[i];
-    if (t.k === 'n') {
-      const bw = t.bw || size * 0.68, r = size * 0.34;
-      const cxx = x - gap - bw / 2;
-      ctx.save();
-      ctx.beginPath();
-      if (bw > size * 0.70 && ctx.roundRect) ctx.roundRect(cxx - bw / 2, y - r, bw, r * 2, r);
-      else ctx.arc(cxx, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(217,184,98,.13)'; ctx.fill();
-      ctx.lineWidth = Math.max(1.1, size * 0.026);
-      ctx.strokeStyle = gold; ctx.stroke();
-      ctx.restore();
-      ctx.fillStyle = gold;
-      ctx.textAlign = 'center';
-      ctx.font = (weight || '700') + ' ' + Math.round(size * 0.46) + 'px ' + (famStr || 'Amiri, serif');
-      ctx.fillText(t.s, cxx, y + size * 0.015);
-      ctx.textAlign = 'right';
-      x -= t.w + space;
-    } else {
-      ctx.fillStyle = txtColor;
-      ctx.font = (weight || '700') + ' ' + size + 'px ' + (famStr || 'Amiri, serif');
-      ctx.fillText(t.s, x, y);
-      x -= t.w + space;
+  ctx.font = (weight || '700') + ' ' + size + 'px ' + F;
+  /* السطر كله يتّرسم مرة واحدة عشان ترتيب الكلمات والتشكيل يطلع مظبوط زي المصحف */
+  const parts = line.map(p => p.s);
+  const str = parts.join(' ');
+  const totalW = ctx.measureText(str).width;
+  const right = cx + totalW / 2;
+  ctx.fillStyle = txtColor;
+  ctx.fillText(str, right, y);
+  /* بعدين الدواير حوالين أرقام الآيات في مكانها */
+  let prefix = '';
+  const badges = [];
+  for (let i = 0; i < parts.length; i++) {
+    const before = prefix + (i ? ' ' : '');
+    const withDigit = before + parts[i];
+    if (line[i].k === 'n') {
+      const xr = right - ctx.measureText(before).width;
+      const xl = right - ctx.measureText(withDigit).width;
+      badges.push({ s: parts[i], xr: xr, xl: xl });
     }
+    prefix = withDigit;
   }
+  const r0 = size * 0.31;
+  badges.forEach(b => {
+    const dw = Math.max(1, b.xr - b.xl);
+    const bw = Math.max(size * 0.62, dw + size * 0.32);
+    const cyy = y - size * 0.02;
+    const cxx = (b.xr + b.xl) / 2;
+    ctx.save();
+    ctx.beginPath();
+    if (bw > size * 0.70 && ctx.roundRect) ctx.roundRect(cxx - bw / 2, cyy - r0, bw, r0 * 2, r0);
+    else ctx.arc(cxx, cyy, r0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(217,184,98,.16)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.1, size * 0.026);
+    ctx.strokeStyle = gold;
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = gold;
+    ctx.textAlign = 'center';
+    ctx.font = (weight || '700') + ' ' + Math.round(size * 0.44) + 'px ' + F;
+    ctx.fillText(b.s, cxx, cyy + size * 0.015);
+    ctx.textAlign = 'right';
+  });
   ctx.textAlign = pA; ctx.direction = pD; ctx.fillStyle = pF; ctx.font = pFont;
 }
 function fitText(ctx, text, L, startSize, minSize) {
@@ -1554,14 +1567,14 @@ function fitText(ctx, text, L, startSize, minSize) {
     ctx.font = '700 ' + s + 'px ' + fam();
     const lay = ayLayout(ctx, text, L.maxW, s, '700', fam());
     const lines = lay.lines;
-    const lh = s * 1.7;
+    const lh = s * 1.95;
     if (lines.length * lh <= (L.textBottom - L.textTop)) return { size: s, lines, lh };
   }
   return null;
 }
 function paginate(ctx, text, L, size) {
   ctx.font = '700 ' + size + 'px ' + fam();
-  const lh = size * 1.7;
+  const lh = size * 1.95;
   const per = Math.max(1, Math.floor((L.textBottom - L.textTop) / lh));
   const lines = ayLayout(ctx, text, L.maxW, size, '700', fam()).lines;
   const pages = [];
