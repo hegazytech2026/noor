@@ -283,10 +283,10 @@ document.addEventListener('click', (e) => {
 }, true);
 
 /* ---------------- routing ---------------- */
-const VIEWS = ['home', 'mushaf', 'quran', 'surah', 'hadith', 'book', 'hadithitem', 'dua', 'studio', 'about'];
+const VIEWS = ['home', 'mushaf', 'quran', 'surah', 'hadith', 'book', 'hadithitem', 'dua', 'studio', 'about', 'adhkar', 'qibla', 'more'];
 function showView(name) {
   VIEWS.forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('active', v === name); });
-  const tab = { home: 'home', mushaf: 'mushaf', quran: 'quran', surah: 'quran', hadith: 'hadith', book: 'hadith', hadithitem: 'hadith', dua: 'dua', studio: 'studio' }[name];
+  const tab = { home: 'home', mushaf: 'mushaf', quran: 'quran', surah: 'quran', hadith: 'hadith', book: 'hadith', hadithitem: 'hadith', dua: 'dua', studio: 'studio', adhkar: 'more', qibla: 'more', more: 'more' }[name];
   $$('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
 }
@@ -303,6 +303,9 @@ async function route() {
     if (name === 'dua') { showView('dua'); renderDuas(); return; }
     if (name === 'studio') { showView('studio'); initStudio(); return; }
     if (name === 'about') { showView('about'); return; }
+    if (name === 'adhkar') { showView('adhkar'); renderAdhkar(); return; }
+    if (name === 'qibla') { showView('qibla'); initQibla(); return; }
+    if (name === 'more') { showView('more'); return; }
     showView('home'); renderHome();
   } catch (e) {
     toast(e.message || 'حصل خطأ');
@@ -484,6 +487,9 @@ async function renderDaily() {
   if (hl) {
     const hj = hijriToday(), gr = gregToday();
     hl.textContent = hj ? (gr + ' • ' + hj) : gr;
+    const db = $('#date-big'), ds = $('#date-sub');
+    if (db) db.textContent = hj || gr || '';
+    if (ds) ds.textContent = hj ? gr : '';
   }
   loadPrayer().catch(() => {});
   const idx = dayIndex() % DAILY_LIST.length;
@@ -2867,7 +2873,7 @@ const THEMES = {
   light: { mode: 'light', accent: 'deepgold', name: 'أبيض' },
   green: { mode: 'dark',  accent: 'green',    name: 'أخضر' }
 };
-let THEME = { id: 'dark' };
+let THEME = { id: 'light' };
 const themeDef = () => THEMES[THEME.id] || THEMES.dark;
 const accentHex = () => ACCENTS[themeDef().accent].hex;
 const accentRgb = (a) => { const c = ACCENTS[themeDef().accent]; return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')'; };
@@ -2896,14 +2902,185 @@ function applyTheme() {
   root.style.setProperty('--gold-rgb', c.r + ',' + c.g + ',' + c.b);
   const box = $('#theme-swatches');
   if (box) $$('#theme-swatches [data-theme]').forEach(b => b.classList.toggle('active', b.dataset.theme === THEME.id));
+  const tt = $('#theme-toggle');
+  if (tt) tt.textContent = d.mode === 'light' ? '☾' : '☀';
 }
 function setTheme(id) { if (!THEMES[id]) return; THEME.id = id; saveTheme(); applyTheme(); redrawAll(); }
+
+/* ---------------- الأذكار ---------------- */
+let ADHKAR = null;
+async function loadAdhkar() {
+  if (ADHKAR) return ADHKAR;
+  const r = await fetch('adhkar.json?v=1');
+  if (!r.ok) throw new Error('مش قادر أحمّل الأذكار (' + r.status + ')');
+  ADHKAR = await r.json();
+  return ADHKAR;
+}
+function adhkarState() { try { return JSON.parse(localStorage.getItem('noor-adhkar') || '{}'); } catch (e) { return {}; } }
+function saveAdhkarState(st) { try { localStorage.setItem('noor-adhkar', JSON.stringify(st)); } catch (e) {} }
+async function renderAdhkar() {
+  const body = $('#adhkar-body');
+  if (!body) return;
+  let list;
+  try { list = await loadAdhkar(); } catch (e) { body.innerHTML = '<div class="note">' + esc(e.message) + '</div>'; return; }
+  const st = adhkarState();
+  body.innerHTML = list.map(it => {
+    const left = st[it.id] === undefined ? it.repeat : st[it.id];
+    return '<div class="adh-item">' +
+      '<p class="adh-text">' + esc(it.text) + '</p>' +
+      '<div class="adh-foot"><span class="adh-num">التكرار: ' + toAr(it.repeat) + ' مرة</span>' +
+      '<button class="adh-count' + (left <= 0 ? ' done' : '') + '" data-id="' + it.id + '">' + (left <= 0 ? '✓ تم' : toAr(left)) + '</button>' +
+      '</div></div>';
+  }).join('');
+  body.onclick = (e) => {
+    const b = e.target.closest('.adh-count');
+    if (!b) return;
+    const id = +b.dataset.id;
+    const item = list.find(x => x.id === id);
+    if (!item) return;
+    const stt = adhkarState();
+    let left = stt[id] === undefined ? item.repeat : stt[id];
+    left = left <= 1 ? 0 : left - 1;
+    stt[id] = left;
+    saveAdhkarState(stt);
+    b.textContent = left <= 0 ? '✓ تم' : toAr(left);
+    b.classList.toggle('done', left <= 0);
+  };
+}
+
+/* ---------------- القبلة ---------------- */
+const KAABA = { lat: 21.4224779, lon: 39.8251832 };
+const QIB = { lat: null, lon: null, bearing: null, heading: null, watching: false };
+function qiblaBearing(lat, lon) {
+  const toR = (d) => d * Math.PI / 180;
+  const p1 = toR(lat), p2 = toR(KAABA.lat), dl = toR(KAABA.lon - lon);
+  const y = Math.sin(dl) * Math.cos(p2);
+  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+function distToKaaba(lat, lon) {
+  const toR = (d) => d * Math.PI / 180;
+  const R = 6371, dLat = toR(KAABA.lat - lat), dLon = toR(KAABA.lon - lon);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toR(lat)) * Math.cos(toR(KAABA.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+function renderQibla() {
+  const arrow = $('#qibla-arrow'), deg = $('#qibla-deg'), dist = $('#qibla-dist'), note = $('#qibla-note');
+  if (!arrow) return;
+  if (QIB.bearing === null) return;
+  const rot = QIB.heading === null ? QIB.bearing : (QIB.bearing - QIB.heading);
+  arrow.style.transform = 'rotate(' + rot.toFixed(1) + 'deg)';
+  if (deg) deg.textContent = 'القبلة على ' + toAr(Math.round(QIB.bearing)) + '° من الشمال';
+  if (dist && QIB.lat !== null) dist.textContent = 'المسافة لمكة المكرمة: ' + toAr(Math.round(distToKaaba(QIB.lat, QIB.lon)).toLocaleString('ar-EG')) + ' كم';
+  if (note) {
+    note.textContent = QIB.heading === null
+      ? 'جهازك مش بيبعت بوصلة مغناطيسية، فالسهم بيشاور على الزاوية من الشمال. وجّه الموبايل بحيث أعلاه ناحية الشمال.'
+      : 'البوصلة شغالة — لف الموبايل لحد ما السهم يبقى لفوق.';
+  }
+}
+function onOrient(e) {
+  let h = null;
+  if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
+  else if (typeof e.alpha === 'number' && (e.absolute || true)) h = (360 - e.alpha) % 360;
+  if (h === null || !isFinite(h)) return;
+  QIB.heading = h;
+  renderQibla();
+}
+function startQibla() {
+  const note = $('#qibla-note');
+  if (!navigator.geolocation) { if (note) note.textContent = 'المتصفح مش بيدعم تحديد الموقع.'; return; }
+  if (note) note.textContent = 'بنجيب مكانك…';
+  navigator.geolocation.getCurrentPosition((pos) => {
+    QIB.lat = pos.coords.latitude; QIB.lon = pos.coords.longitude;
+    QIB.bearing = qiblaBearing(QIB.lat, QIB.lon);
+    renderQibla();
+    if (!QIB.watching) {
+      QIB.watching = true;
+      try {
+        if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') window.addEventListener('deviceorientationabsolute', onOrient, true); }).catch(() => {});
+        } else {
+          window.addEventListener('deviceorientationabsolute', onOrient, true);
+          window.addEventListener('deviceorientation', onOrient, true);
+        }
+      } catch (e) {}
+    }
+  }, (err) => {
+    if (note) note.textContent = 'مقدرناش نجيب مكانك: ' + (err.message || 'اسمح بالوصول للموقع من إعدادات المتصفح.');
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+function initQibla() {
+  const b = $('#qibla-start');
+  if (b) b.onclick = startQibla;
+  renderQibla();
+}
+
+/* ---------------- اختيار السورة/الجزء بمربعات ---------------- */
+async function openPicker(kind) {
+  const sheet = $('#pick-sheet'), grid = $('#pick-grid');
+  if (!sheet || !grid) return;
+  $('#pick-title').textContent = kind === 'juz' ? 'اختار الجزء' : 'اختار السورة';
+  sheet.hidden = false;
+  grid.innerHTML = '<div class="note">بنحمّل…</div>';
+  if (kind === 'juz') {
+    grid.innerHTML = JUZ_PAGES.map((pg, i) =>
+      '<button class="pick-item" data-juz="' + (i + 1) + '"><b>الجزء ' + toAr(i + 1) + '</b><small>صفحة ' + toAr(pg) + '</small></button>').join('');
+  } else {
+    const chs = await getChapters();
+    grid.innerHTML = chs.map(c =>
+      '<button class="pick-item" data-surah="' + c.n + '"><b>' + esc(c.name) + '</b><small>' + toAr(c.n) + ' • ' + toAr(c.ayat) + ' آية</small></button>').join('');
+  }
+  const cur = kind === 'juz' ? ($('#mush-juz') || {}).value : ($('#mush-surah') || {}).value;
+  $$('#pick-grid .pick-item').forEach(b => b.classList.toggle('on', (b.dataset.surah || b.dataset.juz) === cur));
+  grid.onclick = (e) => {
+    const b = e.target.closest('.pick-item');
+    if (!b) return;
+    sheet.hidden = true;
+    if (b.dataset.surah) {
+      const sel = $('#mush-surah');
+      if (sel) { sel.value = b.dataset.surah; sel.dispatchEvent(new Event('change')); }
+      else location.hash = '#surah/' + b.dataset.surah;
+    } else if (b.dataset.juz) {
+      const sel = $('#mush-juz');
+      if (sel) { sel.value = b.dataset.juz; sel.dispatchEvent(new Event('change')); }
+    }
+  };
+}
+
+/* ---------------- الوضع الكبير ---------------- */
+function bigOn() { try { return localStorage.getItem('noor-big') === '1'; } catch (e) { return false; } }
+function applyBig() {
+  const on = bigOn();
+  document.documentElement.setAttribute('data-big', on ? '1' : '0');
+  const box = $('#big-toggle');
+  if (box) $$('#big-toggle [data-big]').forEach(b => b.classList.toggle('active', (b.dataset.big === '1') === on));
+}
+function setBig(on) {
+  try { localStorage.setItem('noor-big', on ? '1' : '0'); } catch (e) {}
+  applyBig();
+  redrawAll();
+}
 
 /* ---------------- boot ---------------- */
 loadTheme();
 applyTheme();
 const __tw = $('#theme-swatches');
 if (__tw) __tw.onclick = (e) => { const b = e.target.closest('[data-theme]'); if (b) setTheme(b.dataset.theme); };
+const __tt = $('#theme-toggle');
+if (__tt) __tt.onclick = () => setTheme(themeDef().mode === 'light' ? 'dark' : 'light');
+const __bg = $('#big-toggle');
+if (__bg) __bg.onclick = (e) => { const b = e.target.closest('[data-big]'); if (b) setBig(b.dataset.big === '1'); };
+applyBig();
+const __sb = $('#mush-surah-btn');
+if (__sb) __sb.onclick = () => openPicker('surah');
+const __jb = $('#mush-juz-btn');
+if (__jb) __jb.onclick = () => openPicker('juz');
+const __pc = $('#pick-close');
+if (__pc) __pc.onclick = () => { $('#pick-sheet').hidden = true; };
+const __ps = $('#pick-sheet');
+if (__ps) __ps.onclick = (e) => { if (e.target === __ps) __ps.hidden = true; };
+const __ar = $('#adhkar-reset');
+if (__ar) __ar.onclick = () => { saveAdhkarState({}); renderAdhkar(); toast('اتصفّرت العدّادات'); };
 route();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
