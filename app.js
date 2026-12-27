@@ -2113,6 +2113,8 @@ async function chooseMime() {
 }
 
 let busy = false;
+let bgLoopTimer = null;
+function stopBgLoop() { if (bgLoopTimer) { clearInterval(bgLoopTimer); bgLoopTimer = null; } }
 let studioPos = null;
 let pauseRequested = false;
 
@@ -2568,6 +2570,13 @@ async function refreshPreview() {
   if (fit) page = { lines: fit.lines, size: fit.size, lh: fit.lh, seg, part: 1, parts: 1 };
   else { const pg = paginate(ctx, seg.text, L, minSize); page = { lines: pg.pages[0], size: minSize, lh: pg.lh, seg, part: 1, parts: pg.pages.length }; }
   drawPage(ctx, W, H, page, 0);
+  if (page.seg && videoById(page.seg.bg)) {
+    stopBgLoop();
+    bgLoopTimer = setInterval(() => {
+      if (busy) return;
+      try { drawPage(ctx, W, H, page, 0); } catch (e) {}
+    }, 45);
+  } else stopBgLoop();
   updatePickedHadith();
 }
 
