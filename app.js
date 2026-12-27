@@ -710,7 +710,8 @@ function renderImgSwatches() {
 function renderImgStyles() {
   const box = $('#img-styles');
   if (!box) return;
-  const opts = [['clean', 'أبيض نضيف'], ['frame', 'إطار ذهبي'], ['art', 'صورة فنية']];
+  IMG_STYLE = 'clean';
+  const opts = [['clean', 'أبيض نضيف']];
   box.innerHTML = opts.map(o => '<button class="seg-btn' + (IMG_STYLE === o[0] ? ' active' : '') + '" data-imgstyle="' + o[0] + '">' + o[1] + '</button>').join('');
   box.onclick = async (e) => {
     const b = e.target.closest('[data-imgstyle]'); if (!b) return;
@@ -742,6 +743,10 @@ function renderImgAyahs() {
 }
 
 async function openImgSheet() {
+  IMG_STYLE = 'clean';
+  const sBox = $('#img-styles'), sLab = sBox && sBox.previousElementSibling;
+  if (sBox) sBox.hidden = true;
+  if (sLab && sLab.tagName === 'P') sLab.hidden = true;
   if (!DAILY) { toast('لسه بيحمّل'); return; }
   $('#img-sheet').hidden = false;
   renderImgStyles();
