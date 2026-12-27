@@ -9,6 +9,7 @@
   --surface2:#143027;
   --line:#1f4437;
   --gold:#d9b862;
+  --gold-rgb:217,184,98;
   --gold-2:#b8942f;
   --text:#f2efe4;
   --muted:#9fb3a8;
@@ -147,7 +148,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .grades{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .grade{border-radius:999px;padding:4px 10px;font-size:.76rem;border:1px solid var(--line)}
 .grade.ok{background:rgba(47,143,107,.18);border-color:#2f8f6b;color:#a8e6cd}
-.grade.mid{background:rgba(217,184,98,.15);border-color:var(--gold-2);color:#f0dda6}
+.grade.mid{background:rgba(var(--gold-rgb),.15);border-color:var(--gold-2);color:#f0dda6}
 .grade.bad{background:rgba(200,80,80,.15);border-color:#a04a4a;color:#f0b4b4}
 .hitem .txt{font-family:Amiri,serif;font-size:1.05rem;line-height:1.9;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 
@@ -165,7 +166,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .sw img{width:100%;height:100%;object-fit:cover;display:block}
 .sw i{position:absolute;inset-inline:0;bottom:0;font-style:normal;font-size:.48rem;line-height:1.5;
   background:rgba(0,0,0,.6);color:#fff;text-align:center;padding:1px 0}
-.sw.on{border-color:var(--gold);box-shadow:0 0 0 2px rgba(217,184,98,.25)}
+.sw.on{border-color:var(--gold);box-shadow:0 0 0 2px rgba(var(--gold-rgb),.25)}
 .dua-list{display:grid;gap:10px}
 .dua-card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px}
 .dua-card .dt{font-family:Amiri,serif;font-size:1.08rem;line-height:2;color:#f4efe2;direction:rtl}
@@ -215,8 +216,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .mush-bas{text-align:center;font-family:Amiri,serif;color:var(--gold);opacity:.9;font-size:1.05rem;margin:6px 0 10px}
 .mush-text{font-family:Amiri,serif;font-size:1.55rem;line-height:2.5;text-align:justify;direction:rtl}
 .mush-ayah{cursor:pointer;border-radius:6px;padding:1px 2px}
-.mush-ayah.on{background:rgba(217,184,98,.18);box-shadow:0 0 0 1px rgba(217,184,98,.5)}
-.mush-num{display:inline-flex;align-items:center;justify-content:center;color:var(--gold);font-size:.46em;border:1px solid var(--gold-2);border-radius:1em;min-width:1.57em;height:1.57em;padding:0 .18em;margin:0 .24em;vertical-align:middle;line-height:1;white-space:nowrap;box-shadow:0 0 0 2px rgba(217,184,98,.10)}
+.mush-ayah.on{background:rgba(var(--gold-rgb),.18);box-shadow:0 0 0 1px rgba(var(--gold-rgb),.5)}
+.mush-num{display:inline-flex;align-items:center;justify-content:center;color:var(--gold);font-size:.46em;border:1px solid var(--gold-2);border-radius:1em;min-width:1.57em;height:1.57em;padding:0 .18em;margin:0 .24em;vertical-align:middle;line-height:1;white-space:nowrap;box-shadow:0 0 0 2px rgba(var(--gold-rgb),.10)}
 .mush-taf{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));background:var(--surface2);border:1px solid var(--gold-2);border-radius:14px;padding:12px;margin-top:10px;box-shadow:var(--shadow);max-height:46vh;overflow:auto}
 .mush-taf-text{font-size:.92rem;line-height:1.9}
 .fullsurah{display:flex;align-items:center;gap:6px;margin:4px 0 10px}
@@ -268,7 +269,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
   display:flex;flex-direction:column;align-items:center;gap:3px}
 .pr b{font-size:.8rem;color:var(--muted);font-weight:600}
 .pr span{font-size:.95rem;font-variant-numeric:tabular-nums}
-.pr.on{border-color:var(--gold);background:rgba(217,184,98,.12);box-shadow:0 0 0 1px rgba(217,184,98,.35)}
+.pr.on{border-color:var(--gold);background:rgba(var(--gold-rgb),.12);box-shadow:0 0 0 1px rgba(var(--gold-rgb),.35)}
 .pr.on b{color:var(--gold)}
 
 /* خلفيات فيديو */
@@ -280,7 +281,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .stepper .input{text-align:center}
 .step-btn{width:40px;height:40px;flex:0 0 auto;border-radius:10px;border:1px solid var(--line);
   background:var(--surface2);color:var(--fg);font-size:1.15rem;line-height:1;cursor:pointer;font-family:inherit}
-.step-btn:active{background:rgba(217,184,98,.18);border-color:var(--gold)}
+.step-btn:active{background:rgba(var(--gold-rgb),.18);border-color:var(--gold)}
 
 /* تنسيق موحّد للرئيسية */
 #view-home .panel{margin:12px 0;padding:14px;border-radius:var(--radius)}
@@ -296,15 +297,15 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 #prayer-card .panel-head{margin-bottom:8px}
 
 /* كارت آية اليوم بشكل صفحة المصحف */
-.daily-mush{position:relative;padding:22px 16px 18px;border-radius:16px;border:1px solid rgba(217,184,98,.55);
+.daily-mush{position:relative;padding:22px 16px 18px;border-radius:16px;border:1px solid rgba(var(--gold-rgb),.55);
   background:linear-gradient(180deg,#0f2f26,#0a1f19);
-  box-shadow:inset 0 0 0 1px rgba(217,184,98,.22), inset 0 0 46px rgba(0,0,0,.35)}
-.daily-mush:before{content:'';position:absolute;inset:7px;border:1px solid rgba(217,184,98,.32);border-radius:12px;pointer-events:none}
-.daily-mush .mush-sura{margin:2px 0 12px;border-top:0;border-bottom:1px solid rgba(217,184,98,.35);padding-bottom:8px}
+  box-shadow:inset 0 0 0 1px rgba(var(--gold-rgb),.22), inset 0 0 46px rgba(0,0,0,.35)}
+.daily-mush:before{content:'';position:absolute;inset:7px;border:1px solid rgba(var(--gold-rgb),.32);border-radius:12px;pointer-events:none}
+.daily-mush .mush-sura{margin:2px 0 12px;border-top:0;border-bottom:1px solid rgba(var(--gold-rgb),.35);padding-bottom:8px}
 .daily-mush-text{font-family:Amiri,serif;font-size:1.38rem;line-height:2.45;text-align:center;direction:rtl;
   color:#f8f4e7;margin:6px 0 12px}
 .daily-mush-text .mush-num{vertical-align:middle}
-.daily-taf{font-size:.85rem;line-height:1.95;color:#dfe9e2;margin:0;padding-top:10px;border-top:1px solid rgba(217,184,98,.22)}
+.daily-taf{font-size:.85rem;line-height:1.95;color:#dfe9e2;margin:0;padding-top:10px;border-top:1px solid rgba(var(--gold-rgb),.22)}
 .mush-foot{text-align:center;color:var(--gold);font-size:.78rem;margin:8px 0 0}
 
 /* زرار الدرس الصوتي في صفحة الحديث */
@@ -314,3 +315,20 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 
 /* كارت واحد بس: اختيار الستايل متشالش */
 #img-styles{display:none!important}
+
+/* ===== الثيمات: أبيض / داكن / أخضر ===== */
+html[data-theme="light"]{
+  --bg:#f7f4ec;--bg2:#efe9da;--surface:#ffffff;--surface2:#f4efe1;
+  --line:#e3dac4;--text:#1b1913;--muted:#6b6350;
+  --shadow:0 10px 30px rgba(0,0,0,.10);
+}
+html[data-theme="light"] body{background:radial-gradient(120% 80% at 50% 0%,#fffdf7 0%,var(--bg) 60%) no-repeat,var(--bg);color:var(--text)}
+html[data-theme="light"] .appbar{background:linear-gradient(180deg,rgba(247,244,236,.98),rgba(247,244,236,.88))}
+html[data-theme="light"] .daily-mush{box-shadow:inset 0 0 0 1px rgba(var(--gold-rgb),.28), inset 0 0 46px rgba(0,0,0,.04)}
+html[data-theme="light"] .daily-taf{color:#3a3628}
+html[data-theme="light"] .sheet-card,html[data-theme="light"] .panel{background:var(--surface)}
+html[data-theme="light"] .nav{background:linear-gradient(180deg,rgba(247,244,236,.9),rgba(247,244,236,.99))}
+#mush-mode{margin:0 12px 10px}
+#mush-mode .seg-btn{flex:1}
+#theme-swatches{flex-wrap:wrap}
+#theme-swatches .seg-btn{min-width:30%}
