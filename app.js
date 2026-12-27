@@ -329,6 +329,19 @@ function hijriToday() {
   try { return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); }
   catch (e) { return ''; }
 }
+function hijriParts() {
+  try {
+    const p = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long' }).formatToParts(new Date());
+    const g = t => (p.find(x => x.type === t) || {}).value || '';
+    return { day: g('day'), month: g('month') };
+  } catch (e) { return { day: '', month: '' }; }
+}
+function drawCrescent(ctx, cx, cy, r, color, bg) {
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + r * 0.58, cy - r * 0.10, r * 0.87, 0, Math.PI * 2); ctx.fillStyle = bg || '#ffffff'; ctx.fill();
+  ctx.restore();
+}
 function gregToday() {
   try { return new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); }
   catch (e) { return ''; }
@@ -352,7 +365,7 @@ async function renderDaily() {
     const sura = chs[s - 1];
     const texts = await getSurahText(s);
     const tafMap = await getTafsirSurah(s).catch(() => ({}));
-    DAILY = { s, a, name: sura.name, text: cleanText(texts[a - 1]), taf: cleanText(tafMap[a] || '') };
+    DAILY = { s, a, name: sura.name, text: cleanText(texts[a - 1]), taf: cleanText(tafMap[a] || ''), all: texts };
     $('#daily-text').textContent = DAILY.text;
     $('#daily-taf').textContent = DAILY.taf || 'التفسير مش متاح دلوقتي — افتح السورة تشوفه.';
     $('#daily-ref').textContent = 'سورة ' + sura.name + ' — الآية ' + toAr(a);
@@ -361,10 +374,68 @@ async function renderDaily() {
     $('#daily-text').textContent = 'تعذر تحميل آية اليوم — اتأكد من الإنترنت';
   }
 }
+let IMG_STYLE = 'clean';
+let IMG_AYAHS = 1;
 let IMG_BG = 'grad';
-let IMG_SIZE = 'portrait';
+let IMG_SIZE = 'square';
 const IMG_SIZES = { square: [1080,1080], portrait: [1080,1350], story: [1080,1920] };
+function cardAyahs() {
+  if (!DAILY) return { text: '', from: 0, to: 0 };
+  const all = DAILY.all || [];
+  const maxN = Math.max(1, Math.min(IMG_AYAHS, all.length - DAILY.a + 1));
+  const parts = [];
+  for (let i = 0; i < maxN; i++) parts.push(cleanText(all[DAILY.a - 1 + i] || ''));
+  return { text: parts.filter(Boolean).join(' '), from: DAILY.a, to: DAILY.a + maxN - 1 };
+}
+
+async function drawCleanCard(cv) {
+  const W = cv.width, H = cv.height;
+  const ctx = cv.getContext('2d');
+  try { await document.fonts.load('700 100px Amiri'); await document.fonts.load('400 100px Amiri'); } catch (e) {}
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+  const unit = W / 1080;
+  const padX = W * 0.135;
+  const maxW = W - padX * 2;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
+  // هلال + التاريخ الهجري
+  const hp = hijriParts();
+  const headText = (hp.day && hp.month) ? (hp.day + ' | ' + hp.month) : '';
+  const hSize = Math.round(60 * unit);
+  const hY = H * 0.135;
+  const cresR = Math.round(25 * unit);
+  const gap = Math.round(22 * unit);
+  if (headText) {
+    ctx.font = '700 ' + hSize + 'px Amiri, serif';
+    const tw = ctx.measureText(headText).width;
+    const totalW = tw + cresR * 2 + gap;
+    const left = W / 2 - totalW / 2;
+    ctx.fillStyle = '#111111';
+    ctx.fillText(headText, left + tw / 2, hY);
+    drawCrescent(ctx, left + tw + gap + cresR, hY - hSize * 0.06, cresR, '#d9b45c', '#ffffff');
+  }
+  // الآية: قياس فعلي + تصغير لحد ما تدخل
+  const top = H * 0.255;
+  const bottom = H * 0.875;
+  const avail = bottom - top;
+  const src = cardAyahs().text || DAILY.text;
+  let size = Math.round(124 * unit), lines = [], lh = 0;
+  for (; size >= Math.round(26 * unit); size -= Math.max(1, Math.round(2 * unit))) {
+    ctx.font = '700 ' + size + 'px Amiri, serif';
+    lines = wrapLines(ctx, src, maxW).filter(l => /[\u0621-\u064A]/.test(l));
+    lh = size * 1.85;
+    if (lines.length * lh <= avail) break;
+  }
+  const blockH = lines.length * lh;
+  const startY = top + (avail - blockH) / 2 + lh / 2;
+  ctx.fillStyle = '#0d0d0d';
+  ctx.font = '700 ' + size + 'px Amiri, serif';
+  lines.forEach((ln, i) => ctx.fillText(ln, W / 2, startY + lh * i));
+}
+
 async function drawDailyImage(cv, bgId) {
+  if (IMG_STYLE === 'clean') return drawCleanCard(cv);
   const W = cv.width, H = cv.height;
   const ctx = cv.getContext('2d');
   try { await document.fonts.load('700 100px Amiri'); await document.fonts.load('400 100px Amiri'); } catch (e) {}
@@ -407,9 +478,11 @@ async function drawDailyImage(cv, bgId) {
   const unit = W / 1080;
   const TAF_MIN = H * 0.14;
   const REF_GAP = H * 0.08;
+  const ca = cardAyahs();
+  const artText = ca.text || DAILY.text;
   let asize = Math.round(86 * unit), alines = [];
-  for (; asize >= Math.round(28 * unit); asize -= Math.max(1, Math.round(2 * unit))) {
-    alines = wrap(DAILY.text, asize, 700);
+  for (; asize >= Math.round(22 * unit); asize -= Math.max(1, Math.round(2 * unit))) {
+    alines = wrap(artText, asize, 700);
     const h = alines.length * asize * 1.62;
     if (contentTop + h + REF_GAP + TAF_MIN <= contentBottom) break;
   }
@@ -440,7 +513,7 @@ async function drawDailyImage(cv, bgId) {
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
   ctx.fillStyle = 'rgba(217,184,98,.95)';
   ctx.font = '700 ' + Math.round(34 * unit) + 'px Amiri, serif';
-  ctx.fillText('سورة ' + DAILY.name + ' — الآية ' + toAr(DAILY.a), W / 2, refY);
+  ctx.fillText('سورة ' + DAILY.name + ' — ' + (ca.to > ca.from ? ('الآيات ' + toAr(ca.from) + '–' + toAr(ca.to)) : ('الآية ' + toAr(DAILY.a))), W / 2, refY);
   if (tlines.length) {
     ctx.fillStyle = 'rgba(240,236,224,.94)';
     ctx.font = '400 ' + tsize + 'px Amiri, serif';
@@ -473,11 +546,41 @@ function renderImgSwatches() {
   };
 }
 
+function renderImgStyles() {
+  const box = $('#img-styles');
+  if (!box) return;
+  const opts = [['clean', 'ستايل نضيف (أبيض)'], ['art', 'خلفية مصوّرة']];
+  box.innerHTML = opts.map(o => '<button class="seg-btn' + (IMG_STYLE === o[0] ? ' active' : '') + '" data-imgstyle="' + o[0] + '">' + o[1] + '</button>').join('');
+  box.onclick = async (e) => {
+    const b = e.target.closest('[data-imgstyle]'); if (!b) return;
+    IMG_STYLE = b.dataset.imgstyle;
+    renderImgStyles();
+    const wrap = $('#img-bg-wrap'); if (wrap) wrap.hidden = IMG_STYLE === 'clean';
+    if (DAILY) await drawPreview();
+  };
+}
+
+function renderImgAyahs() {
+  const box = $('#img-ayahs');
+  if (!box) return;
+  const opts = [['1', '١ آية'], ['2', '٢ آيات'], ['3', '٣ آيات']];
+  box.innerHTML = opts.map(o => '<button class="seg-btn' + (IMG_AYAHS === +o[0] ? ' active' : '') + '" data-imgayahs="' + o[0] + '">' + o[1] + '</button>').join('');
+  box.onclick = async (e) => {
+    const b = e.target.closest('[data-imgayahs]'); if (!b) return;
+    IMG_AYAHS = +b.dataset.imgayahs;
+    renderImgAyahs();
+    if (DAILY) await drawPreview();
+  };
+}
+
 async function openImgSheet() {
   if (!DAILY) { toast('لسه بيحمّل'); return; }
   $('#img-sheet').hidden = false;
+  renderImgStyles();
+  const wrap = $('#img-bg-wrap'); if (wrap) wrap.hidden = IMG_STYLE === 'clean';
   renderImgSwatches();
   renderImgSizes();
+  renderImgAyahs();
   await drawPreview();
 }
 function renderImgSizes() {
