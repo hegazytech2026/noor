@@ -648,7 +648,7 @@ async function preloadJobBgs(job) {
 
 let studio = {
   kind: 'ayah', size: 'v', reciter: 7, bg: 'p1', img: null, rotate: true,
-  font: 'amiri', fontSize: 0, footer: '', showTafsir: true, ayahCount: 1,
+  font: 'amiri', fontSize: 0, ayahScale: 100, tafsirScale: 100, footer: '', showTafsir: true, ayahCount: 1,
   ayah: { surah: 1, from: 1, to: 1 }, hadith: { key: 'bukhari', num: 1 }, dua: { id: 'd1' }
 };
 let bgImage = null;
@@ -834,7 +834,7 @@ function drawPage(ctx, W, H, page, progress, fade) {
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
 
   if (page.seg.tafsir && studio.showTafsir && page.part === 1) {
-    const ts = Math.round(size * 0.62);
+    const ts = Math.max(10, Math.round(size * 0.62 * (+studio.tafsirScale || 100) / 100));
     ctx.font = '700 ' + ts + 'px ' + fam();
     ctx.fillStyle = 'rgba(244,240,228,.95)';
     ctx.shadowColor = 'rgba(0,0,0,.75)';
@@ -1165,7 +1165,7 @@ async function runStudio(record, resumeFrom) {
     canvas.width = W; canvas.height = H;
     const L = layoutBox(W, H);
     try { await document.fonts.load('700 100px Amiri'); await document.fonts.load('400 100px CairoUI'); } catch (e) {}
-    const startSize = +studio.fontSize || Math.round(W * 0.086);
+    const startSize = Math.round((+studio.fontSize || Math.round(W * 0.086)) * (+studio.ayahScale || 100) / 100);
     const minSize = Math.round(W * 0.040);
 
     const pages = [];
@@ -1454,13 +1454,32 @@ function initStudio() {
   $('#st-reciter').onchange = (e) => { studio.reciter = +e.target.value; saveStudio(); };
   bookSel.onchange = (e) => { studio.hadith.key = e.target.value; saveStudio(); };
   $('#st-footer').oninput = (e) => { studio.footer = e.target.value; saveStudio(); };
-  $('#font-size').oninput = (e) => {
-    studio.fontSize = +e.target.value;
-    $('#fs-val').textContent = studio.fontSize ? toAr(studio.fontSize) : 'تلقائي';
-    saveStudio(); refreshPreview();
+  const applySizes = () => {
+    const a = +studio.ayahScale || 100, t = +studio.tafsirScale || 100;
+    $('#font-size').value = String(a);
+    $('#tafsir-size').value = String(t);
+    $('#fs-val').textContent = a === 100 ? 'تلقائي' : toAr(a) + '٪';
+    $('#ts-val').textContent = t === 100 ? 'تلقائي' : toAr(t) + '٪';
   };
-  $('#font-size').value = studio.fontSize || 0;
-  $('#fs-val').textContent = studio.fontSize ? toAr(studio.fontSize) : 'تلقائي';
+  const setScale = (key, val) => {
+    const v = Math.max(50, Math.min(200, Math.round(val / 5) * 5));
+    if (key === 'ayah') studio.ayahScale = v; else studio.tafsirScale = v;
+    applySizes(); saveStudio(); refreshPreview();
+  };
+  $('#font-size').oninput = (e) => setScale('ayah', +e.target.value);
+  $('#tafsir-size').oninput = (e) => setScale('tafsir', +e.target.value);
+  $$('.sz').forEach(b => {
+    b.onclick = () => {
+      const key = b.dataset.target;
+      const cur = key === 'ayah' ? (+studio.ayahScale || 100) : (+studio.tafsirScale || 100);
+      setScale(key, cur + (+b.dataset.sizeStep));
+    };
+  });
+  $('#size-auto').onclick = () => {
+    studio.ayahScale = 100; studio.tafsirScale = 100; studio.fontSize = 0;
+    applySizes(); saveStudio(); refreshPreview(); toast('رجعت للأحجام التلقائية');
+  };
+  applySizes();
 
   const pickDua = $('#st-pick-dua');
   if (pickDua) pickDua.onclick = () => { location.hash = '#dua'; toast('دوس على الدعاء اللي عايزه'); };
@@ -1507,7 +1526,7 @@ async function refreshPreview() {
   canvas.width = W; canvas.height = H;
   const L = layoutBox(W, H);
   try { await document.fonts.load('700 100px Amiri'); await document.fonts.load('400 100px CairoUI'); } catch (e) {}
-  const startSize = +studio.fontSize || Math.round(W * 0.086);
+  const startSize = Math.round((+studio.fontSize || Math.round(W * 0.086)) * (+studio.ayahScale || 100) / 100);
   const minSize = Math.round(W * 0.040);
   let seg;
   try {
