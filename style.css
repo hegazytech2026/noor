@@ -230,3 +230,9 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .dua-card.radio .rt{font-size:.95rem;line-height:1.8;color:#f4efe2}
 .dua-card.radio .rg{font-size:.8rem;color:#dfe9e2;margin-top:4px}
 .dua-card.radio .ds{font-size:.68rem}
+
+.sec-sub{font-size:.82rem;color:#dfe9e2;margin:10px 0 2px}
+.dua-card.audio audio{width:100%;margin-top:8px;height:34px}
+.dua-card.audio .rt{font-size:.88rem;line-height:1.7;color:#f4efe2}
+.dua-card.audio .rg{font-size:.78rem;color:var(--gold);margin-top:3px}
+.dua-card.audio .ds{font-size:.66rem;color:var(--muted);margin-top:4px}
