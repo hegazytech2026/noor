@@ -274,12 +274,7 @@ TTS.speakText = function (text, btn) {
   btn.dataset.tts = id;
   this.play(btn);
 };
-function ttsBtn(text, label) {
-  if (!text) return '';
-  const id = 't' + (++TTS.seq);
-  TTS.texts[id] = text;
-  return '<button class="tts" data-tts="' + id + '" type="button">🔊 ' + (label || 'اسمع') + '</button>';
-}
+function ttsBtn() { return ''; }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-tts]');
   if (!b) return;
@@ -906,7 +901,7 @@ async function renderSurah(n, focus) {
       '<div class="txt">' + esc(body) + '</div>' +
       '<div class="bar">' +
         '<span class="n">' + toAr(a) + '</span>' +
-        '<button class="chip" data-play="' + a + '">🔊 اسمع (تلاوة)</button>' +
+        '<button class="chip" data-play="' + a + '">🔊 ترتيل</button>' +
         '<button class="chip" data-taf="' + a + '">التفسير</button>' +
         '<button class="chip" data-dl="' + a + '">تحميل</button>' +
         '<button class="chip" data-vid="' + a + '">فيديو</button>' +
@@ -2020,17 +2015,23 @@ async function buildJob() {
       catch (e) { toast('توقيتات ' + rec0.name + ' مش متاحة للسورة دي — رجعنا للقارئ الافتراضي'); studio.reciter = 7; tm = null; }
     }
     const recNow = reciterById(studio.reciter);
+    const group = [];
     for (let a = from; a <= to; a++) {
       let aud = ayahAudio(s, a, studio.reciter);
       if (recNow.mq && tm && tm[a]) aud = { url: recNow.dir + pad3(s) + '.mp3', start: tm[a].start, end: tm[a].end };
+      group.push({ a, aud, text: texts[a - 1], taf: tafMap[a] || '' });
+    }
+    if (group.length) {
+      const gFrom = group[0].a, gTo = group[group.length - 1].a;
       segs.push({
-        text: texts[a - 1],
+        text: group.map(g => cleanText(g.text)).join(' '),
         top: 'سورة ' + sura.name,
-        ref: 'سورة ' + sura.name + ' — الآية ' + toAr(a),
-        audio: aud,
+        ref: 'سورة ' + sura.name + ' — ' + (gTo > gFrom ? ('الآيات ' + toAr(gFrom) + '–' + toAr(gTo)) : ('الآية ' + toAr(gFrom))),
+        audio: group[0].aud,
+        clips: group.map(g => g.aud),
         creditLine: 'تلاوة: ' + recNow.name + ' • النص من quran.com',
-        tafsir: tafMap[a] || '',
-        base: 'آية-' + sura.name + '-' + toAr(a)
+        tafsir: group.map(g => g.taf).filter(Boolean).join(' '),
+        base: 'آية-' + sura.name + '-' + toAr(gFrom) + (gTo > gFrom ? '-' + toAr(gTo) : '')
       });
     }
     assignBgs(segs);
@@ -2154,9 +2155,17 @@ async function runStudio(record, resumeFrom) {
       if (seg.audio) {
         setStatus('بنزّل التلاوة ' + toAr(i + 1) + ' من ' + toAr(job.segs.length) + '…' +
           '<div class="progress"><i style="width:' + Math.round((i / Math.max(1, job.segs.length)) * 100) + '%"></i></div>');
-        const isRange = typeof seg.audio === 'object';
-        seg.buffer = await loadAyahBuffer(ac, isRange ? seg.audio.url : seg.audio);
-        seg.duration = isRange ? Math.max(1, seg.audio.end - seg.audio.start) : seg.buffer.duration;
+        const clips = Array.isArray(seg.clips) ? seg.clips : [seg.audio];
+        seg.buffers = [];
+        let total = 0;
+        for (const cl of clips) {
+          const isRange = typeof cl === 'object';
+          const buf = await loadAyahBuffer(ac, isRange ? cl.url : cl);
+          const d = isRange ? Math.max(0.5, cl.end - cl.start) : buf.duration;
+          seg.buffers.push({ buf, base: isRange ? cl.start : 0, dur: d });
+          total += d;
+        }
+        seg.duration = Math.max(1, total);
       } else {
         seg.duration = Math.min(30, Math.max(6, seg.text.length * 0.075));
       }
@@ -2212,14 +2221,19 @@ async function runStudio(record, resumeFrom) {
       const segPages = pages.filter(p => p.seg === seg);
       const off = i === startIdx ? Math.min(startOffset, Math.max(0, seg.duration - 0.25)) : 0;
       const segDur = seg.duration - off;
-      if (seg.buffer) {
-        const src = ac.createBufferSource();
-        src.buffer = seg.buffer;
-        if (dest) src.connect(dest);
-        src.connect(ac.destination);
-        const base = (typeof seg.audio === 'object' && seg.audio.start) ? seg.audio.start : 0;
-        src.start(t, base + off, Math.max(0.2, segDur));
-        sources.push(src);
+      if (seg.buffers && seg.buffers.length) {
+        let at = t;
+        for (const b of seg.buffers) {
+          const src = ac.createBufferSource();
+          src.buffer = b.buf;
+          if (dest) src.connect(dest);
+          src.connect(ac.destination);
+          const skip = Math.min(off, Math.max(0, b.dur - 0.2));
+          const play = Math.max(0.2, b.dur - skip);
+          src.start(at + skip, b.base + skip, play);
+          sources.push(src);
+          at += b.dur;
+        }
       }
       let acc = t;
       segPages.forEach(p => { const d = segDur / segPages.length; p.start = acc; p.end = acc + d; acc = p.end; });
@@ -2387,6 +2401,15 @@ function initStudio() {
 
   surahSel.onchange = () => { studio.ayah.surah = +surahSel.value; studio.ayah.from = 1; studio.ayah.to = 1; $('#st-ayah-from').value = 1; saveStudio(); refreshPreview(); updateDuration(); };
   $('#st-ayah-from').onchange = (e) => { studio.ayah.from = +e.target.value || 1; saveStudio(); refreshPreview(); updateDuration(); };
+  const bumpCount = (d) => {
+    const cur = Math.max(1, +studio.ayahCount || 1);
+    const v = Math.max(1, Math.min(300, cur + d));
+    studio.ayahCount = v;
+    const ci = $('#st-ayah-count'); if (ci) ci.value = String(v);
+    saveStudio(); refreshPreview(); updateDuration();
+  };
+  const plusB = $('#st-ayah-plus'); if (plusB) plusB.onclick = () => bumpCount(1);
+  const minusB = $('#st-ayah-minus'); if (minusB) minusB.onclick = () => bumpCount(-1);
   const cntInp = $('#st-ayah-count');
   if (cntInp) {
     cntInp.value = String(studio.ayahCount || 1);
@@ -2515,9 +2538,16 @@ async function refreshPreview() {
       const sura = chs[s - 1];
       const a = Math.min(Math.max(1, +studio.ayah.from || 1), sura.ayat);
       const texts = await getSurahText(s);
+      const cntP = Math.max(1, Math.min(+studio.ayahCount || 1, sura.ayat - a + 1));
+      const toP = a + cntP - 1;
       let taf = '';
-      if (studio.showTafsir) { try { const m = await getTafsirSurah(s); taf = m[a] || ''; } catch (e) { taf = ''; } }
-      seg = { text: cleanText(texts[a - 1]), tafsir: cleanText(taf), top: 'سورة ' + sura.name, ref: 'سورة ' + sura.name + ' — الآية ' + toAr(a), bg: firstBg() };
+      if (studio.showTafsir) {
+        try { const m = await getTafsirSurah(s); for (let x = a; x <= toP; x++) taf += ' ' + (m[x] || ''); } catch (e) { taf = ''; }
+      }
+      let ptext = '';
+      for (let x = a; x <= toP; x++) ptext += (x > a ? ' ' : '') + cleanText(texts[x - 1]);
+      seg = { text: ptext, tafsir: cleanText(taf), top: 'سورة ' + sura.name,
+        ref: 'سورة ' + sura.name + ' — ' + (toP > a ? ('الآيات ' + toAr(a) + '–' + toAr(toP)) : ('الآية ' + toAr(a))), bg: firstBg() };
     } else if (studio.kind === 'ibtihal') {
       const e = IBTIHAL_AUDIO.find(x => x.u === (studio.ibtihal && studio.ibtihal.u)) || IBTIHAL_AUDIO[0];
       seg = { text: e.t, top: 'ابتهال', ref: e.g || 'أرشيف الإنترنت', bg: studio.bg };
