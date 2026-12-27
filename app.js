@@ -449,9 +449,9 @@ async function drawDailyImage(cv, bgId) {
     const dw = photo.naturalWidth * sc, dh = photo.naturalHeight * sc;
     ctx.drawImage(photo, (W - dw) / 2, (H - dh) / 2, dw, dh);
     const og = ctx.createLinearGradient(0, 0, 0, H);
-    og.addColorStop(0, 'rgba(2,8,6,.80)');
-    og.addColorStop(.5, 'rgba(2,8,6,.72)');
-    og.addColorStop(1, 'rgba(2,8,6,.86)');
+    og.addColorStop(0, 'rgba(2,8,6,.84)');
+    og.addColorStop(.5, 'rgba(2,8,6,.80)');
+    og.addColorStop(1, 'rgba(2,8,6,.90)');
     ctx.fillStyle = og; ctx.fillRect(0, 0, W, H);
   } else if (bgId === 'none') {
     ctx.fillStyle = '#08120e'; ctx.fillRect(0, 0, W, H);
@@ -470,18 +470,18 @@ async function drawDailyImage(cv, bgId) {
   const maxW = W - inset * 2 - W * 0.075;
   const headerY = H * 0.078;
   const creditY = H - H * 0.053;
-  const contentTop = H * 0.14;
-  const contentBottom = creditY - H * 0.05;
+  const contentTop = H * 0.125;
+  const contentBottom = creditY - H * 0.04;
   const wrap = (txt, size, weight) => {
     ctx.font = weight + ' ' + size + 'px Amiri, serif';
     return wrapLines(ctx, txt, maxW).filter(l => /[\u0621-\u064A]/.test(l));
   };
   const unit = W / 1080;
-  const TAF_MIN = H * 0.14;
-  const REF_GAP = H * 0.08;
+  const TAF_MIN = H * 0.16;
+  const REF_GAP = H * 0.07;
   const ca = cardAyahs();
   const artText = ca.text || DAILY.text;
-  let asize = Math.round(86 * unit), alines = [];
+  let asize = Math.round(104 * unit), alines = [];
   for (; asize >= Math.round(12 * unit); asize -= Math.max(1, Math.round(2 * unit))) {
     alines = wrap(artText, asize, 700);
     const h = alines.length * asize * 1.62;
@@ -492,7 +492,7 @@ async function drawDailyImage(cv, bgId) {
   const refY = contentTop + ah + REF_GAP * 0.52;
   const tafTop = contentTop + ah + REF_GAP + H * 0.012;
   const tafAvail = contentBottom - tafTop;
-  let tsize = Math.round(34 * unit), tlines = [];
+  let tsize = Math.round(40 * unit), tlines = [];
   if (DAILY.taf && tafAvail > 40 * unit) {
     for (; tsize >= Math.round(13 * unit); tsize -= Math.max(1, Math.round(2 * unit))) {
       tlines = wrap(DAILY.taf, tsize, 400);
@@ -504,6 +504,22 @@ async function drawDailyImage(cv, bgId) {
       tlines[maxLines - 1] = tlines[maxLines - 1].replace(/\s+\S*$/, '') + '…';
     }
   }
+  // سكريم متدرّج خلف بلوك النص — الأولوية للقراءة
+  const scrimTop = H * 0.032;
+  const scrimBottom = (tlines.length ? (tafTop + tlines.length * tsize * 1.55) : (refY + asize * 0.6)) + H * 0.03;
+  const scrimX = inset * 0.55;
+  const sg = ctx.createLinearGradient(0, scrimTop, 0, scrimBottom);
+  sg.addColorStop(0, 'rgba(2,7,5,.58)');
+  sg.addColorStop(.35, 'rgba(2,7,5,.80)');
+  sg.addColorStop(.75, 'rgba(2,7,5,.84)');
+  sg.addColorStop(1, 'rgba(2,7,5,.62)');
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 55 * unit;
+  ctx.fillStyle = sg;
+  if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(scrimX, scrimTop, W - scrimX * 2, scrimBottom - scrimTop, W * 0.03); ctx.fill(); }
+  else ctx.fillRect(scrimX, scrimTop, W - scrimX * 2, scrimBottom - scrimTop);
+  ctx.restore();
+
   ctx.fillStyle = 'rgba(217,184,98,.95)';
   ctx.font = '700 ' + Math.round(34 * unit) + 'px Amiri, serif';
   ctx.fillText('نور • آية اليوم', W / 2, headerY);
@@ -1125,8 +1141,6 @@ const PHOTO_DEFS = [
     credit: 'Détails du Mihrab — IssamBarhoumi، رخصة CC BY-SA 4.0، Wikimedia Commons' },
   { id: 'p6', name: 'سقف مسجد', file: 'bg/mosque-ceiling.jpg', thumb: 'bg/mosque-ceiling.jpg',
     credit: 'Blue Mosque ceiling tiles — Bjørn Christian Tørrissen، رخصة CC BY-SA 3.0، Wikimedia Commons' },
-  { id: 'p8', name: 'أقواس مزركشة', file: 'bg/bg-p8.jpg', thumb: 'bg/bg-p8.jpg',
-    credit: 'Dargah Hazratbal Shrine, Srinagar — Tethwann---، رخصة CC BY-SA 4.0، Wikimedia Commons' },
   { id: 'p9', name: 'سماء وغروب', file: 'bg/p9.jpg', thumb: 'bg/p9.jpg',
     credit: 'Südliche Fröttmaninger Heide — Flocci Nivis، رخصة CC BY 4.0، Wikimedia Commons' },
   { id: 'p10', name: 'بحر وسماء', file: 'bg/p10.jpg', thumb: 'bg/p10.jpg',
