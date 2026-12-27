@@ -403,3 +403,14 @@ html[data-big="1"] .adh-text{font-size:1.45rem;line-height:2.2}
 html[data-big="1"] .pick-item{min-height:84px}
 html[data-big="1"] .date-big{font-size:1.95rem}
 html[data-big="1"] .mush-text{font-size:1.8rem;line-height:2.6}
+
+/* تباين عالي في الثيم الفاتح */
+html[data-theme="light"] .view-head.sticky{background:var(--bg)}
+html[data-theme="light"] .mushaf{background:linear-gradient(180deg,#fffdf6,#f6f1e2);border-color:var(--line)}
+html[data-theme="light"] .daily-mush{box-shadow:none}
+html[data-theme="light"] .tabbar{background:rgba(250,247,239,.98)}
+html[data-theme="light"] .sheet-card{background:var(--surface)}
+html[data-theme="light"] .player-bar{background:rgba(255,253,246,.99)}
+html[data-theme="light"] .appbar{box-shadow:0 1px 0 var(--line)}
+html[data-theme="light"] .hero h1{color:var(--gold-2)}
+html[data-theme="light"] .note{color:#5b5443}
