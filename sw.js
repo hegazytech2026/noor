@@ -1,4 +1,4 @@
-const V = 'noor-v3';
+const V = 'noor-v5';
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'amiri-400.woff2', 'amiri-700.woff2', 'cairo-400.woff2'];
 self.addEventListener('install', e => {
