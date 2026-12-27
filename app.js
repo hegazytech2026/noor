@@ -362,14 +362,14 @@ async function renderSurah(n, focus) {
   };
   const fr = $('#full-reciter');
   if (fr) {
-    fr.innerHTML = FULL_RECITERS.map((r, i) => '<option value="' + i + '">' + r.name + '</option>').join('');
+    if (!fr.options.length) fr.innerHTML = RECITERS.map(r => '<option value="' + r.id + '">' + r.name + '</option>').join('');
+    fr.value = String(Player.reciter);
+    fr.onchange = () => { Player.reciter = +fr.value; };
     $('#full-play').onclick = () => {
-      if (!fullAudio) fullAudio = new Audio();
-      if (!fullAudio.paused) { fullAudio.pause(); $('#full-play').textContent = '▶ شغّل'; return; }
-      fullAudio.src = FULL_RECITERS[+fr.value].dir + pad3(n) + '.mp3';
-      fullAudio.play().then(() => { $('#full-play').textContent = '⏸ إيقاف'; })
-        .catch(() => toast('تعذر تشغيل التلاوة — اتأكد من الإنترنت'));
-      fullAudio.onended = () => { $('#full-play').textContent = '▶ شغّل'; };
+      Player.reciter = +fr.value;
+      if (Player.state === 'playing') { Player.stop(); $('#full-play').textContent = '▶ شغّل'; return; }
+      Player.play(n, 1, 0, 0, () => { $('#full-play').textContent = '▶ شغّل'; });
+      $('#full-play').textContent = '⏸ إيقاف';
     };
   }
   $('#surah-back').onclick = () => (location.hash = '#quran');
@@ -649,7 +649,9 @@ const RECITERS = [
   { id: 12, name: 'الحصري (المعلّم)', dir: 'https://mirrors.quranicaudio.com/everyayah/Husary_Muallim_128kbps/' },
   { id: 1020, name: 'خالد الجليل', dir: 'https://cdn.mp3quran.net/audio/khalid-jalil/r1/', mq: 20 },
   { id: 1243, name: 'عبدالله الموسى', dir: 'https://cdn.mp3quran.net/audio/abdullah-mousa/r1/', mq: 243 },
-  { id: 1254, name: 'بدر التركي', dir: 'https://cdn.mp3quran.net/audio/badr-turki/r1/', mq: 254 }
+  { id: 1254, name: 'بدر التركي', dir: 'https://cdn.mp3quran.net/audio/badr-turki/r1/', mq: 254 },
+  { id: 1054, name: 'عبدالرحمن السديس', dir: 'https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/', mq: 54 },
+  { id: 1092, name: 'ياسر الدوسري', dir: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/', mq: 92 }
 ];
 
 const TIMINGS = new Map();
@@ -1000,11 +1002,18 @@ const Player = {
   clearSources() {
     this.sources.forEach(s => { try { s.stop(); } catch (e) {} });
     this.sources = [];
+    if (this.el) { try { this.el.pause(); this.el.removeAttribute('src'); this.el.load(); } catch (e) {} this.el = null; }
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
   },
   stop() { this.clearSources(); this.state = 'idle'; this.pos = null; this.bar(false); this.mark(0); },
   pause() {
     if (this.state !== 'playing') return;
+    if (this.el) {
+      const t = this.el.currentTime;
+      const e = this.timeline.find(x => t >= x.start && t < x.end);
+      if (e) this.pos = { ayah: e.ayah, offset: Math.max(0, t - e.start) };
+      this.clearSources(); this.state = 'paused'; this.bar(true); return;
+    }
     const now = this.ac.currentTime;
     const e = this.timeline.find(x => now >= x.start && now < x.end);
     if (e) this.pos = { ayah: e.ayah, offset: Math.max(0, now - e.start) };
@@ -1013,6 +1022,8 @@ const Player = {
   resume() { if (this.pos) this.play(this.surah, this.pos.ayah, this.pos.offset); },
   async play(surah, fromAyah, offset, toAyah, onDone, onAyah) {
     await this.init();
+    const rec = reciterById(this.reciter);
+    if (rec.mq) return this.playFull(surah, fromAyah, offset, toAyah, onDone, onAyah, rec);
     this.clearSources();
     const chs = await getChapters();
     const s = chs[surah - 1];
@@ -1048,6 +1059,39 @@ const Player = {
       if (e) { self.mark(e.ayah); if (onAyah) onAyah(e.ayah); }
       const last = self.timeline[self.timeline.length - 1];
       if (last && now > last.end + 0.2 && self.state === 'playing') { self.stop(); if (onDone) onDone(); }
+      else self.bar(true);
+    }, 250);
+  },
+  /* قارئ عنده ملف سورة كامل + توقيتات آية-آية (بلا فراغ بين الآيات) */
+  async playFull(surah, fromAyah, offset, toAyah, onDone, onAyah, rec) {
+    this.clearSources();
+    const chs = await getChapters();
+    const s = chs[surah - 1];
+    this.surah = surah; this.state = 'playing'; this.pos = null; this.timeline = []; this.bar(true);
+    let tm;
+    try { tm = await getAyahTimings(rec.mq, surah); }
+    catch (e) { toast('توقيتات ' + rec.name + ' مش متاحة للسورة دي — جرّب قارئ تاني'); this.state = 'idle'; return; }
+    const first = tm[fromAyah];
+    if (!first) { toast('مفيش توقيت للآية دي'); this.state = 'idle'; return; }
+    const el = new Audio(rec.dir + pad3(surah) + '.mp3');
+    el.preload = 'auto';
+    el.currentTime = first.start + Math.max(0, offset || 0);
+    this.el = el;
+    const lastA = Math.min(s.ayat, +toAyah || s.ayat);
+    for (let a = fromAyah; a <= lastA; a++) {
+      const r = tm[a];
+      if (!r) continue;
+      this.timeline.push({ ayah: a, start: r.start, end: r.end });
+    }
+    const self = this;
+    try { await el.play(); } catch (e) { toast('تعذر تشغيل التلاوة — اتأكد من الإنترنت'); this.state = 'idle'; return; }
+    el.onended = () => { self.stop(); if (onDone) onDone(); };
+    this.timer = setInterval(() => {
+      const now = el.currentTime;
+      const e = self.timeline.find(x => now >= x.start && now < x.end);
+      if (e) { self.mark(e.ayah); if (onAyah) onAyah(e.ayah); }
+      const last = self.timeline[self.timeline.length - 1];
+      if (last && now > last.end + 0.4 && self.state === 'playing') { self.stop(); if (onDone) onDone(); }
       else self.bar(true);
     }, 250);
   },
