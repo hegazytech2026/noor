@@ -173,6 +173,16 @@
     </div>
   </section>
 
+  <!-- ============ DUAS ============ -->
+  <section id="view-dua" class="view">
+    <div class="view-head">
+      <h2>ابتهالات وأدعية</h2>
+      <p class="sub">أدعية مأثورة من القرآن والسنة، كل واحد بمصدره — تختار واحد ويتعمل بيه فيديو بنفس ستايل الآيات</p>
+    </div>
+    <p class="muted small">التسجيلات الصوتية للابتهالات (زي النقشبندي) حقوقها مش واضحة الترخيص، فمفيش صوت متشحون هنا — الفيديو بيطلع صامت وتقدر تحط صوت من تليفونك. النصوص كلها من مصادرها الأصلية.</p>
+    <div id="dua-list" class="dua-list"></div>
+  </section>
+
   <!-- ============ STUDIO ============ -->
   <section id="view-studio" class="view">
     <div class="view-head">
@@ -191,6 +201,7 @@
         <div class="seg" id="kind-seg">
           <button class="seg-btn active" data-kind="ayah">آية</button>
           <button class="seg-btn" data-kind="hadith">حديث</button>
+          <button class="seg-btn" data-kind="dua">دعاء/ابتهال</button>
         </div>
 
         <div id="src-ayah" class="field-group">
@@ -198,15 +209,11 @@
           <select id="st-surah" class="select"></select>
           <div class="row">
             <div class="grow"><label>من آية</label><input id="st-ayah-from" type="number" min="1" value="1" class="input"></div>
-            <div class="grow"><label>عدد الآيات</label>
-              <select id="st-ayah-count" class="select">
-                <option value="1">١</option><option value="2">٢</option><option value="3">٣</option>
-                <option value="4">٤</option><option value="5">٥</option><option value="6">٦</option>
-                <option value="7">٧</option><option value="8">٨</option><option value="9">٩</option>
-                <option value="10">١٠</option>
-              </select>
+            <div class="grow"><label>عدد الآيات (مفتوح)</label>
+              <input id="st-ayah-count" type="number" min="1" max="300" value="1" class="input" inputmode="numeric">
             </div>
           </div>
+          <button class="btn ghost wide" id="st-ayah-all">السورة كلها من الآية دي</button>
           <div class="seg" id="tafsir-seg">
             <button class="seg-btn active" data-taf="1">تفسير ظاهر</button>
             <button class="seg-btn" data-taf="0">تفسير مخفي</button>
@@ -225,6 +232,12 @@
           </div>
         </div>
 
+        <div id="src-dua" class="field-group" hidden>
+          <label>الدعاء</label>
+          <div id="st-dua-picked" class="picked">لم تختار دعاءً بعد</div>
+          <button class="btn" id="st-pick-dua">اختار دعاء أو ابتهال</button>
+        </div>
+
         <label>المقاس</label>
         <div class="seg" id="size-seg">
           <button class="seg-btn active" data-size="v">عمودي ١٠٨٠×١٩٢٠</button>
@@ -237,6 +250,12 @@
           <input type="file" id="bg-file" accept="image/*" hidden>
           <button class="btn ghost" id="bg-upload">صورة من تليفونك</button>
           <button class="btn ghost" id="bg-clear" hidden>شيل الصورة</button>
+        </div>
+
+        <label>تغيير الخلفية في الفيديو</label>
+        <div class="seg" id="rot-seg">
+          <button class="seg-btn active" data-rot="1">تتغيّر مع كل آية</button>
+          <button class="seg-btn" data-rot="0">خلفية واحدة ثابتة</button>
         </div>
 
         <label>الخط</label>
@@ -302,6 +321,7 @@
   <a href="#mushaf" data-tab="mushaf"><span>❏</span>المصحف</a>
   <a href="#quran" data-tab="quran"><span>۩</span>السور</a>
   <a href="#hadith" data-tab="hadith"><span>❖</span>الأحاديث</a>
+  <a href="#dua" data-tab="dua"><span>☾</span>ابتهالات</a>
   <a href="#studio" data-tab="studio"><span>▶</span>استوديو</a>
 </nav>
 

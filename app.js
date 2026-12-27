@@ -135,10 +135,10 @@ function toast(msg, ms = 2200) {
 const pad3 = n => String(n).padStart(3, '0');
 
 /* ---------------- routing ---------------- */
-const VIEWS = ['home', 'mushaf', 'quran', 'surah', 'hadith', 'book', 'hadithitem', 'studio', 'about'];
+const VIEWS = ['home', 'mushaf', 'quran', 'surah', 'hadith', 'book', 'hadithitem', 'dua', 'studio', 'about'];
 function showView(name) {
   VIEWS.forEach(v => { const el = $('#view-' + v); if (el) el.classList.toggle('active', v === name); });
-  const tab = { home: 'home', mushaf: 'mushaf', quran: 'quran', surah: 'quran', hadith: 'hadith', book: 'hadith', hadithitem: 'hadith', studio: 'studio' }[name];
+  const tab = { home: 'home', mushaf: 'mushaf', quran: 'quran', surah: 'quran', hadith: 'hadith', book: 'hadith', hadithitem: 'hadith', dua: 'dua', studio: 'studio' }[name];
   $$('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   window.scrollTo({ top: 0 });
 }
@@ -152,6 +152,7 @@ async function route() {
     if (name === 'hadithitem') { showView('hadithitem'); await renderHadithItem(a, +b); return; }
     if (name === 'quran') { showView('quran'); await renderQuranList(); return; }
     if (name === 'hadith') { showView('hadith'); renderBooks(); return; }
+    if (name === 'dua') { showView('dua'); renderDuas(); return; }
     if (name === 'studio') { showView('studio'); initStudio(); return; }
     if (name === 'about') { showView('about'); return; }
     showView('home'); renderHome();
@@ -584,19 +585,60 @@ const RECITERS = [
   { id: 12, name: 'الحصري (المعلّم)', dir: 'https://mirrors.quranicaudio.com/everyayah/Husary_Muallim_128kbps/' }
 ];
 const reciterById = (id) => RECITERS.find(r => r.id === +id) || RECITERS[0];
+const PHOTOS = {};
+const PHOTO_DEFS = [
+  { id: 'p1', name: 'قبة مسجد', file: 'bg/bg-p1.jpg', thumb: 'bg/bg-p1.jpg',
+    credit: 'Bibi-Khanym Mosque interior, Samarkand — Petar Milošević، رخصة CC BY-SA 4.0، Wikimedia Commons' },
+  { id: 'p3', name: 'محراب وزخرفة', file: 'bg/bg-p3.jpg', thumb: 'bg/bg-p3.jpg',
+    credit: 'Détails du Mihrab — IssamBarhoumi، رخصة CC BY-SA 4.0، Wikimedia Commons' },
+  { id: 'p6', name: 'سقف مسجد', file: 'bg/bg-p6.jpg', thumb: 'bg/bg-p6.jpg',
+    credit: 'Blue Mosque ceiling tiles — Bjørn Christian Tørrissen، رخصة CC BY-SA 3.0، Wikimedia Commons' },
+  { id: 'p8', name: 'أقواس مزركشة', file: 'bg/bg-p8.jpg', thumb: 'bg/bg-p8.jpg',
+    credit: 'Dargah Hazratbal Shrine, Srinagar — Tethwann---، رخصة CC BY-SA 4.0، Wikimedia Commons' },
+  { id: 'pq', name: 'صفحة مصحف', file: 'bg/bg-pq.jpg', thumb: 'bg/bg-pq.jpg',
+    credit: 'A Manuscript of Five Sections of a Qur\'an — The Metropolitan Museum of Art، ملكية عامة CC0' }
+];
 const BGS = [
+  { id: 'none', name: 'بدون خلفية' }
+].concat(PHOTO_DEFS.map(p => ({ id: p.id, name: p.name, img: p.file, thumb: p.thumb, credit: p.credit }))).concat([
   { id: 'g1', name: 'أخضر ليلي', c1: '#05130e', c2: '#14402f', glow: '#2f8f6b' },
   { id: 'g2', name: 'كحلي', c1: '#060c18', c2: '#152b47', glow: '#3d6ea8' },
   { id: 'g3', name: 'ذهبي داكن', c1: '#150f04', c2: '#3a2a0e', glow: '#c9a227' },
   { id: 'g4', name: 'أخضر زيتي', c1: '#0b1410', c2: '#1e3527', glow: '#5d8a63' },
   { id: 'g5', name: 'بنفسجي هادي', c1: '#120b1c', c2: '#2b1c3d', glow: '#7a5aa8' },
   { id: 'g6', name: 'أسود', c1: '#000000', c2: '#1a1a1a', glow: '#8a8a8a' }
-];
+]);
+function loadPhoto(id) {
+  if (PHOTOS[id]) return Promise.resolve(PHOTOS[id]);
+  const def = PHOTO_DEFS.find(p => p.id === id);
+  if (!def) return Promise.resolve(null);
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => { PHOTOS[id] = img; res(img); };
+    img.onerror = () => res(null);
+    img.src = def.file;
+  });
+}
+function bgPool() { return BGS.filter(b => b.id !== 'none').map(b => b.id); }
+function assignBgs(segs) {
+  const pool = bgPool();
+  const rot = studio.rotate !== false && segs.length > 1;
+  segs.forEach((s, i) => { s.bg = rot ? pool[i % pool.length] : studio.bg; });
+}
+function firstBg() {
+  const pool = bgPool();
+  return (studio.rotate !== false && (+studio.ayahCount || 1) > 1) ? pool[0] : studio.bg;
+}
+async function preloadJobBgs(job) {
+  const ids = [];
+  job.segs.forEach(s => { if (s.bg && s.bg !== 'none' && !PHOTOS[s.bg]) ids.push(s.bg); });
+  await Promise.all([...new Set(ids)].map(loadPhoto));
+}
 
 let studio = {
-  kind: 'ayah', size: 'v', reciter: 7, bg: 'g1', img: null,
+  kind: 'ayah', size: 'v', reciter: 7, bg: 'p1', img: null, rotate: true,
   font: 'amiri', fontSize: 0, footer: '', showTafsir: true, ayahCount: 1,
-  ayah: { surah: 1, from: 1, to: 1 }, hadith: { key: 'bukhari', num: 1 }
+  ayah: { surah: 1, from: 1, to: 1 }, hadith: { key: 'bukhari', num: 1 }, dua: { id: 'd1' }
 };
 let bgImage = null;
 let exportFile = null;
@@ -660,7 +702,27 @@ function paginate(ctx, text, L, size) {
   return { size, lh, pages };
 }
 
-function drawBg(ctx, W, H) {
+function drawBg(ctx, W, H, bgId) {
+  const id = bgId || studio.bg || 'g1';
+  if (id === 'none') {
+    ctx.fillStyle = '#040706'; ctx.fillRect(0, 0, W, H);
+    const ng = ctx.createRadialGradient(W / 2, H * 0.32, 0, W / 2, H * 0.32, Math.max(W, H) * 0.75);
+    ng.addColorStop(0, 'rgba(47,143,107,.16)'); ng.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = ng; ctx.fillRect(0, 0, W, H);
+    return;
+  }
+  const ph = PHOTOS[id];
+  if (ph && ph.complete && ph.naturalWidth) {
+    const s = Math.max(W / ph.naturalWidth, H / ph.naturalHeight);
+    const dw = ph.naturalWidth * s, dh = ph.naturalHeight * s;
+    ctx.drawImage(ph, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    const pg = ctx.createLinearGradient(0, 0, 0, H);
+    pg.addColorStop(0, 'rgba(0,0,0,.66)');
+    pg.addColorStop(.45, 'rgba(0,0,0,.48)');
+    pg.addColorStop(1, 'rgba(0,0,0,.74)');
+    ctx.fillStyle = pg; ctx.fillRect(0, 0, W, H);
+    return;
+  }
   if (bgImage) {
     const s = Math.max(W / bgImage.width, H / bgImage.height);
     const dw = bgImage.width * s, dh = bgImage.height * s;
@@ -672,7 +734,7 @@ function drawBg(ctx, W, H) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     return;
   }
-  const bg = BGS.find(b => b.id === studio.bg) || BGS[0];
+  const bg = BGS.find(b => b.id === id) || BGS[10] || BGS[0];
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, bg.c1); g.addColorStop(1, bg.c2);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -695,9 +757,17 @@ function drawFrame(ctx, W, H) {
   ctx.restore();
 }
 
-function drawPage(ctx, W, H, page, progress) {
+function drawPage(ctx, W, H, page, progress, fade) {
   const L = layoutBox(W, H);
-  drawBg(ctx, W, H);
+  if (fade && fade.from && fade.from !== page.seg.bg) {
+    drawBg(ctx, W, H, fade.from);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, fade.alpha));
+    drawBg(ctx, W, H, page.seg.bg);
+    ctx.restore();
+  } else {
+    drawBg(ctx, W, H, page.seg.bg);
+  }
   drawFrame(ctx, W, H);
   if (page.seg.credit) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -918,6 +988,55 @@ const Player = {
   }
 };
 
+
+/* ---------------- ابتهالات وأدعية ---------------- */
+const DUAS = [
+  { id: 'd1', kind: 'quran', s: 'سورة البقرة — الآية ٢٠١',
+    t: 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ' },
+  { id: 'd2', kind: 'quran', s: 'سورة طه — الآيات ٢٥–٢٨',
+    t: 'رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي وَاحْلُلْ عُقْدَةً مِنْ لِسَانِي يَفْقَهُوا قَوْلِي' },
+  { id: 'd3', kind: 'quran', s: 'سورة آل عمران — الآية ٨',
+    t: 'رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِنْ لَدُنْكَ رَحْمَةً إِنَّكَ أَنْتَ الْوَهَّابُ' },
+  { id: 'd4', kind: 'quran', s: 'سورة آل عمران — الآية ١٧٣',
+    t: 'حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ' },
+  { id: 'd5', kind: 'quran', s: 'سورة إبراهيم — الآية ٤٠',
+    t: 'رَبِّ اجْعَلْنِي مُقِيمَ الصَّلَاةِ وَمِنْ ذُرِّيَّتِي رَبَّنَا وَتَقَبَّلْ دُعَاءِ' },
+  { id: 'd6', kind: 'quran', s: 'سورة الفرقان — الآية ٧٤',
+    t: 'رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا' },
+  { id: 'd7', kind: 'quran', s: 'سورة طه — الآية ١١٤',
+    t: 'رَبِّ زِدْنِي عِلْمًا' },
+  { id: 'd8', kind: 'sunnah', s: 'صحيح مسلم — ٢٧٢١',
+    t: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى' },
+  { id: 'd9', kind: 'sunnah', s: 'سنن أبي داود — ١٥٢٢ (صححه الألباني)',
+    t: 'اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ' },
+  { id: 'd10', kind: 'sunnah', s: 'صحيح البخاري — ٦٣٦٩',
+    t: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَأَعُوذُ بِكَ مِنَ الْعَجْزِ وَالْكَسَلِ، وَأَعُوذُ بِكَ مِنَ الْجُبْنِ وَالْبُخْلِ، وَأَعُوذُ بِكَ مِنْ غَلَبَةِ الدَّيْنِ وَقَهْرِ الرِّجَالِ' },
+  { id: 'd11', kind: 'sunnah', s: 'سنن الترمذي — ٢١٤٠ (صححه الألباني)',
+    t: 'اللَّهُمَّ يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ' },
+  { id: 'd12', kind: 'sunnah', s: 'صحيح البخاري — ٦٤٠٣، وصحيح مسلم — ٢٦٩١',
+    t: 'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ' },
+  { id: 'd13', kind: 'sunnah', s: 'سنن ابن ماجه — ٩٢٥ (صححه الألباني)',
+    t: 'اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا' }
+];
+
+function renderDuas() {
+  const box = $('#dua-list');
+  if (!box) return;
+  box.innerHTML = DUAS.map(d =>
+    '<article class="dua-card">' +
+      '<div class="dt">' + esc(d.t) + '</div>' +
+      '<div class="ds">' + (d.kind === 'quran' ? 'من القرآن — ' : 'من السنة — ') + esc(d.s) + '</div>' +
+      '<div class="row"><button class="btn primary grow" data-dua="' + d.id + '">اعمل فيديو بالدعاء ده</button></div>' +
+    '</article>').join('');
+  box.onclick = (e) => {
+    const b = e.target.closest('[data-dua]'); if (!b) return;
+    studio.kind = 'dua';
+    studio.dua = { id: b.dataset.dua };
+    saveStudio();
+    location.hash = '#studio';
+  };
+}
+
 /* ---- job ---- */
 async function buildJob() {
   if (studio.kind === 'ayah') {
@@ -926,7 +1045,7 @@ async function buildJob() {
     const sura = chs[s - 1];
     const texts = await getSurahText(s);
     let from = Math.min(Math.max(1, +studio.ayah.from || 1), sura.ayat);
-    const cnt = Math.min(10, Math.max(1, +studio.ayahCount || 1));
+    const cnt = Math.max(1, Math.min(+studio.ayahCount || 1, sura.ayat - from + 1));
     let to = Math.min(from + cnt - 1, sura.ayat);
     let tafMap = {};
     if (studio.showTafsir) { try { tafMap = await getTafsirSurah(s); } catch (e) { tafMap = {}; } }
@@ -942,14 +1061,26 @@ async function buildJob() {
         base: 'آية-' + sura.name + '-' + toAr(a)
       });
     }
+    assignBgs(segs);
     return { segs, kind: 'ayah' };
+  }
+  if (studio.kind === 'dua') {
+    const d = DUAS.find(x => x.id === (studio.dua && studio.dua.id)) || DUAS[0];
+    const segs = [{
+      text: d.t,
+      top: d.kind === 'quran' ? 'دعاء من القرآن' : 'دعاء من السنة',
+      ref: d.s,
+      creditLine: 'المصدر: ' + d.s,
+      audio: null,
+      base: 'دعاء-' + d.id
+    }];
+    assignBgs(segs);
+    return { segs, kind: 'dua' };
   }
   const key = studio.hadith.key;
   const b = await getBook(key);
   const h = b.items.find(x => x.n === +studio.hadith.num) || b.items[0];
-  return {
-    kind: 'hadith',
-    segs: [{
+  const hsegs = [{
       text: h.t,
       top: b.chapters[h.b] || b.name,
       ref: b.name + ' — حديث ' + toAr(h.n),
@@ -957,8 +1088,9 @@ async function buildJob() {
       creditLine: 'المصدر: ' + b.name + ' • sunnah.com',
       audio: null,
       base: 'حديث-' + bookMeta(key).short + '-' + toAr(h.n)
-    }]
-  };
+    }];
+  assignBgs(hsegs);
+  return { kind: 'hadith', segs: hsegs };
 }
 
 async function chooseMime() {
@@ -1014,6 +1146,7 @@ async function runStudio(record, resumeFrom) {
   btnPreview.textContent = record ? 'بيتصدّر…' : 'إيقاف مؤقت';
   try {
     const job = await buildJob();
+    await preloadJobBgs(job);
     const { W, H } = dims();
     canvas.width = W; canvas.height = H;
     const L = layoutBox(W, H);
@@ -1034,17 +1167,21 @@ async function runStudio(record, resumeFrom) {
     for (let i = 0; i < job.segs.length; i++) {
       const seg = job.segs[i];
       if (seg.audio) {
-        setStatus((i ? 'بنجهّز التلاوة… ' : 'بنزّل التلاوة… ') + '<div class="progress"><i></i></div>');
+        setStatus('بنزّل التلاوة ' + toAr(i + 1) + ' من ' + toAr(job.segs.length) + '…' +
+          '<div class="progress"><i style="width:' + Math.round((i / Math.max(1, job.segs.length)) * 100) + '%"></i></div>');
         seg.buffer = await loadAyahBuffer(ac, seg.audio);
         seg.duration = seg.buffer.duration;
       } else {
         seg.duration = Math.min(30, Math.max(6, seg.text.length * 0.075));
       }
     }
+    const lastSeg = job.segs[job.segs.length - 1] || {};
     const creditSeg = {
-      credit: true, duration: 2, text: '', top: '', ref: '',
+      credit: true, duration: 2, text: '', top: '', ref: '', bg: lastSeg.bg || studio.bg,
       creditTitle: 'شكرًا للمشاهدة',
-      creditBody: job.kind === 'ayah' ? 'النص والتلاوة من Quran Foundation / quran.com' : 'نص الحديث من sunnah.com',
+      creditBody: job.kind === 'ayah' ? 'النص والتلاوة من Quran Foundation / quran.com'
+        : job.kind === 'dua' ? 'الدعاء من ' + (lastSeg.ref || '')
+        : 'نص الحديث من sunnah.com',
       creditSub: job.kind === 'ayah' ? 'تلاوة: ' + reciterById(studio.reciter).name : ''
     };
     job.segs.push(creditSeg);
@@ -1105,6 +1242,7 @@ async function runStudio(record, resumeFrom) {
     setStatus((record ? 'بنسجّل الفيديو… ' : 'معاينة… ') + '<div class="progress"><i></i></div>');
 
     let stoppedMid = false;
+    let lastPage = null, fadeFrom = null, fadeStart = 0;
     await new Promise(resolve => {
       const iv = setInterval(() => {
         if (pauseRequested && !record) { stoppedMid = true; clearInterval(iv); resolve(); return; }
@@ -1112,7 +1250,10 @@ async function runStudio(record, resumeFrom) {
         if (now >= endAt) { clearInterval(iv); resolve(); return; }
         const page = pages.find(p => now >= p.start && now < p.end) || pages[pages.length - 1];
         const prog = (now - page.start) / Math.max(0.001, page.end - page.start);
-        drawPage(ctx, W, H, page, prog);
+        if (page !== lastPage) { fadeFrom = lastPage ? lastPage.seg.bg : null; fadeStart = now; lastPage = page; }
+        const fade = (fadeFrom && fadeFrom !== page.seg.bg)
+          ? { from: fadeFrom, alpha: Math.min(1, (now - fadeStart) / 0.7) } : null;
+        drawPage(ctx, W, H, page, prog, fade);
         setProgress((now - startAt) / (endAt - startAt));
         studioPos = { segIndex: job.segs.indexOf(page.seg), offset: Math.max(0, now - page.seg.start) };
       }, 40);
@@ -1168,11 +1309,14 @@ function updateDuration() {
   if (studio.kind === 'ayah') {
     const s = +studio.ayah.surah || 1;
     const from = +studio.ayah.from || 1;
-    const cnt = Math.min(10, Math.max(1, +studio.ayahCount || 1));
+    const cnt = Math.max(1, +studio.ayahCount || 1);
     const texts = SURAH_TEXT[s];
     if (texts) {
       for (let a = from; a < from + cnt && a <= texts.length; a++) secs += Math.max(4, (texts[a - 1] || '').length * 0.085);
     } else secs = cnt * 6;
+  } else if (studio.kind === 'dua') {
+    const d = DUAS.find(x => x.id === (studio.dua && studio.dua.id)) || DUAS[0];
+    secs = Math.max(6, d.t.length * 0.085);
   } else secs = 12;
   secs += 2;
   const m = Math.floor(secs / 60), r = Math.round(secs % 60);
@@ -1188,21 +1332,27 @@ function initStudio() {
   bookSel.value = studio.hadith.key;
   $('#st-footer').value = studio.footer || '';
   $('#st-ayah-from').value = studio.ayah.from;
-  $('#st-ayah-to').value = studio.ayah.to;
 
   getChapters().then(chs => {
     surahSel.innerHTML = chs.map(s => '<option value="' + s.n + '">' + toAr(s.n) + '. سورة ' + s.name + '</option>').join('');
     surahSel.value = studio.ayah.surah;
   }).catch(e => toast(e.message));
 
-  $('#bg-swatches').innerHTML = BGS.map(b =>
-    '<button class="sw' + (studio.bg === b.id ? ' on' : '') + '" data-bg="' + b.id + '" title="' + b.name +
-    '" style="background:linear-gradient(135deg,' + b.c1 + ',' + b.c2 + ')"></button>').join('');
-  $('#bg-swatches').onclick = (e) => {
+  const swWrap = $('#bg-swatches');
+  swWrap.innerHTML = BGS.map(b => {
+    const on = studio.bg === b.id ? ' on' : '';
+    if (b.thumb) return '<button class="sw ph' + on + '" data-bg="' + b.id + '" title="' + b.name + '">' +
+      '<img src="' + b.thumb + '" alt="' + b.name + '" loading="lazy"><i>' + b.name + '</i></button>';
+    if (b.id === 'none') return '<button class="sw none' + on + '" data-bg="none" title="بدون خلفية">⊘<i>بدون</i></button>';
+    return '<button class="sw' + on + '" data-bg="' + b.id + '" title="' + b.name + '" style="background:linear-gradient(135deg,' +
+      b.c1 + ',' + b.c2 + ')"><i>' + b.name + '</i></button>';
+  }).join('');
+  swWrap.onclick = async (e) => {
     const b = e.target.closest('[data-bg]'); if (!b) return;
     studio.bg = b.dataset.bg; bgImage = null; studio.img = null;
     $$('#bg-swatches .sw').forEach(x => x.classList.toggle('on', x === b));
     $('#bg-clear').hidden = true;
+    if (PHOTO_DEFS.some(p => p.id === studio.bg)) await loadPhoto(studio.bg);
     saveStudio(); refreshPreview();
   };
   $('#bg-upload').onclick = () => $('#bg-file').click();
@@ -1234,18 +1384,50 @@ function initStudio() {
       $$('#kind-seg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
       $('#src-ayah').hidden = studio.kind !== 'ayah';
       $('#src-hadith').hidden = studio.kind !== 'hadith';
-      saveStudio(); refreshPreview();
+      const sd = $('#src-dua'); if (sd) sd.hidden = studio.kind !== 'dua';
+      saveStudio(); refreshPreview(); updateDuration();
     };
   });
   $('#src-ayah').hidden = studio.kind !== 'ayah';
   $('#src-hadith').hidden = studio.kind !== 'hadith';
+  const srcDua = $('#src-dua'); if (srcDua) srcDua.hidden = studio.kind !== 'dua';
 
-  surahSel.onchange = () => { studio.ayah.surah = +surahSel.value; studio.ayah.from = 1; studio.ayah.to = 1; $('#st-ayah-from').value = 1; $('#st-ayah-to').value = 1; saveStudio(); refreshPreview(); };
+  surahSel.onchange = () => { studio.ayah.surah = +surahSel.value; studio.ayah.from = 1; studio.ayah.to = 1; $('#st-ayah-from').value = 1; saveStudio(); refreshPreview(); updateDuration(); };
   $('#st-ayah-from').onchange = (e) => { studio.ayah.from = +e.target.value || 1; saveStudio(); refreshPreview(); updateDuration(); };
-  const cntSel = $('#st-ayah-count');
-  if (cntSel) {
-    cntSel.value = String(studio.ayahCount || 1);
-    cntSel.onchange = (e) => { studio.ayahCount = +e.target.value || 1; saveStudio(); refreshPreview(); updateDuration(); };
+  const cntInp = $('#st-ayah-count');
+  if (cntInp) {
+    cntInp.value = String(studio.ayahCount || 1);
+    cntInp.oninput = (e) => {
+      const v = Math.max(1, Math.min(300, +e.target.value || 1));
+      studio.ayahCount = v; saveStudio(); updateDuration();
+    };
+    cntInp.onchange = (e) => {
+      const v = Math.max(1, Math.min(300, +e.target.value || 1));
+      e.target.value = v; studio.ayahCount = v; saveStudio(); refreshPreview(); updateDuration();
+    };
+  }
+  const allBtn = $('#st-ayah-all');
+  if (allBtn) allBtn.onclick = async () => {
+    try {
+      const chs = await getChapters();
+      const sura = chs[(+studio.ayah.surah || 1) - 1];
+      const from = Math.max(1, +studio.ayah.from || 1);
+      studio.ayahCount = Math.max(1, sura.ayat - from + 1);
+      if (cntInp) cntInp.value = String(studio.ayahCount);
+      saveStudio(); refreshPreview(); updateDuration();
+      toast('من الآية ' + toAr(from) + ' لآخر السورة: ' + toAr(studio.ayahCount) + ' آية');
+    } catch (e) { toast(e.message || 'حصل خطأ'); }
+  };
+  const rotWrap = $('#rot-seg');
+  if (rotWrap) {
+    $$('#rot-seg .seg-btn').forEach(b => {
+      b.classList.toggle('active', (b.dataset.rot === '1') === (studio.rotate !== false));
+      b.onclick = () => {
+        studio.rotate = b.dataset.rot === '1';
+        $$('#rot-seg .seg-btn').forEach(x => x.classList.toggle('active', x === b));
+        saveStudio(); refreshPreview();
+      };
+    });
   }
   $$('#tafsir-seg .seg-btn').forEach(b => {
     b.classList.toggle('active', (b.dataset.taf === '1') === !!studio.showTafsir);
@@ -1266,6 +1448,14 @@ function initStudio() {
   $('#font-size').value = studio.fontSize || 0;
   $('#fs-val').textContent = studio.fontSize ? toAr(studio.fontSize) : 'تلقائي';
 
+  const pickDua = $('#st-pick-dua');
+  if (pickDua) pickDua.onclick = () => { location.hash = '#dua'; toast('دوس على الدعاء اللي عايزه'); };
+  const duaBox = $('#st-dua-picked');
+  if (duaBox) {
+    const d = DUAS.find(x => x.id === (studio.dua && studio.dua.id)) || DUAS[0];
+    duaBox.textContent = d.t.slice(0, 90) + (d.t.length > 90 ? '…' : '') + ' — ' + d.s;
+    duaBox.classList.add('has');
+  }
   $('#st-pick-hadith').onclick = () => {
     studio.hadith.key = bookSel.value;
     location.hash = '#book/' + bookSel.value;
@@ -1313,12 +1503,17 @@ async function refreshPreview() {
       const sura = chs[s - 1];
       const a = Math.min(Math.max(1, +studio.ayah.from || 1), sura.ayat);
       const texts = await getSurahText(s);
-      seg = { text: texts[a - 1], top: 'سورة ' + sura.name, ref: 'سورة ' + sura.name + ' — الآية ' + toAr(a) };
+      let taf = '';
+      if (studio.showTafsir) { try { const m = await getTafsirSurah(s); taf = m[a] || ''; } catch (e) { taf = ''; } }
+      seg = { text: texts[a - 1], tafsir: taf, top: 'سورة ' + sura.name, ref: 'سورة ' + sura.name + ' — الآية ' + toAr(a), bg: firstBg() };
+    } else if (studio.kind === 'dua') {
+      const d = DUAS.find(x => x.id === (studio.dua && studio.dua.id)) || DUAS[0];
+      seg = { text: d.t, top: d.kind === 'quran' ? 'دعاء من القرآن' : 'دعاء من السنة', ref: d.s, bg: studio.bg };
     } else {
       const b = await getBook(studio.hadith.key).catch(() => null);
       const h = b && (b.items.find(x => x.n === +studio.hadith.num) || b.items[0]);
-      seg = h ? { text: h.t, top: b.chapters[h.b] || b.name, ref: b.name + ' — حديث ' + toAr(h.n), grade: gradeLine(h.g) }
-              : { text: 'حديث', top: 'اختيار حديث', ref: '' };
+      seg = h ? { text: h.t, top: b.chapters[h.b] || b.name, ref: b.name + ' — حديث ' + toAr(h.n), grade: gradeLine(h.g), bg: studio.bg }
+              : { text: 'حديث', top: 'اختيار حديث', ref: '', bg: studio.bg };
     }
   } catch (e) {
     seg = { text: 'تعذر تحميل البيانات — اتأكد من الإنترنت', top: '', ref: '' };
