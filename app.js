@@ -2139,7 +2139,7 @@ async function runStudio(record, resumeFrom) {
     canvas.width = W; canvas.height = H;
     const L = layoutBox(W, H);
     try { await document.fonts.load('700 100px Amiri'); await document.fonts.load('400 100px CairoUI'); } catch (e) {}
-    const startSize = Math.round((+studio.fontSize || Math.round(W * 0.086)) * (+studio.ayahScale || 100) / 100);
+    const startSize = Math.round((+studio.fontSize || Math.round(W * 0.132)) * (+studio.ayahScale || 100) / 100);
     const minSize = Math.round(W * 0.040);
 
     const pages = [];
@@ -2530,7 +2530,7 @@ async function refreshPreview() {
   canvas.width = W; canvas.height = H;
   const L = layoutBox(W, H);
   try { await document.fonts.load('700 100px Amiri'); await document.fonts.load('400 100px CairoUI'); } catch (e) {}
-  const startSize = Math.round((+studio.fontSize || Math.round(W * 0.086)) * (+studio.ayahScale || 100) / 100);
+  const startSize = Math.round((+studio.fontSize || Math.round(W * 0.132)) * (+studio.ayahScale || 100) / 100);
   const minSize = Math.round(W * 0.040);
   let seg;
   try {
