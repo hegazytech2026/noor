@@ -352,12 +352,131 @@ function dayIndex() {
   return Math.floor((now - start) / 86400000);
 }
 let DAILY = null;
+
+/* ---------------- مواقيت الصلاة ---------------- */
+const PRAYER_CITIES = [
+  ['cairo','القاهرة','Cairo','Egypt',5],
+  ['alex','الإسكندرية','Alexandria','Egypt',5],
+  ['giza','الجيزة','Giza','Egypt',5],
+  ['mansoura','المنصورة','Mansoura','Egypt',5],
+  ['asyut','أسيوط','Asyut','Egypt',5],
+  ['makkah','مكة المكرمة','Makkah','Saudi Arabia',4],
+  ['madinah','المدينة المنورة','Medina','Saudi Arabia',4],
+  ['riyadh','الرياض','Riyadh','Saudi Arabia',4],
+  ['dubai','دبي','Dubai','United Arab Emirates',16],
+  ['doha','الدوحة','Doha','Qatar',10],
+  ['kuwait','الكويت','Kuwait City','Kuwait',9],
+  ['amman','عمّان','Amman','Jordan',23],
+  ['tunis','تونس','Tunis','Tunisia',18],
+  ['algiers','الجزائر','Algiers','Algeria',19],
+  ['rabat','الرباط','Rabat','Morocco',21],
+  ['istanbul','إستانبول','Istanbul','Turkey',13],
+  ['london','لندن','London','United Kingdom',3],
+  ['paris','باريس','Paris','France',12],
+  ['newyork','نيويورك','New York','United States',2],
+  ['kualalumpur','كوالالمبور','Kuala Lumpur','Malaysia',17],
+  ['jakarta','جاكرتا','Jakarta','Indonesia',20]
+];
+const PRAYER_KEYS = [['Fajr','الفجر'],['Sunrise','الشروق'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']];
+let PRAYER = null, prayerTimer = null;
+function arNum(n) { return String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]); }
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+function toArTime(v) {
+  if (!v || v.indexOf(':') < 0) return '—';
+  const pr = v.split(':'); let h = +pr[0]; const m = +pr[1];
+  const ap = h < 12 ? 'ص' : 'م';
+  let h12 = h % 12; if (h12 === 0) h12 = 12;
+  return arNum(h12) + ':' + (m < 10 ? '٠' + arNum(m) : arNum(m)) + ' ' + ap;
+}
+function prayerCity() {
+  let id = 'cairo';
+  try { id = localStorage.getItem('noor-city') || 'cairo'; } catch (e) {}
+  return PRAYER_CITIES.find(c => c[0] === id) || PRAYER_CITIES[0];
+}
+function dstr(d) { return pad2(d.getDate()) + '-' + pad2(d.getMonth() + 1) + '-' + d.getFullYear(); }
+function nextPrayer() {
+  if (!PRAYER) return null;
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  for (const [k, name] of PRAYER_KEYS) {
+    const v = PRAYER.t[k]; if (!v) continue;
+    const p = v.split(':'); const t = (+p[0]) * 60 + (+p[1]);
+    if (t > mins) return { k, name, t, v };
+  }
+  const v = PRAYER.t.Fajr || '05:00';
+  const p = v.split(':');
+  return { k: 'Fajr', name: 'الفجر', t: (+p[0]) * 60 + (+p[1]) + 1440, v, tomorrow: true };
+}
+function renderPrayer() {
+  const grid = $('#prayer-grid');
+  if (!grid || !PRAYER) return;
+  const np = nextPrayer();
+  grid.innerHTML = PRAYER_KEYS.map(([k, name]) => {
+    const v = PRAYER.t[k] || '';
+    const on = (np && np.k === k) ? ' on' : '';
+    return '<div class="pr' + on + '"><b>' + name + '</b><span>' + toArTime(v) + '</span></div>';
+  }).join('');
+  const nextEl = $('#prayer-next');
+  if (nextEl && np) {
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    let left = np.t - mins; if (left < 0) left += 1440;
+    const hh = Math.floor(left / 60), mm = Math.floor(left % 60), ss = Math.floor((left * 60) % 60);
+    nextEl.textContent = 'الصلاة الجاية: ' + np.name + (np.tomorrow ? ' (بكرة)' : '') +
+      ' — باقي ' + arNum(hh) + ':' + pad2(mm) + ':' + pad2(ss);
+  }
+}
+async function loadPrayer() {
+  const c = prayerCity();
+  const sel = $('#prayer-city');
+  if (sel && !sel.options.length) {
+    sel.innerHTML = PRAYER_CITIES.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('');
+    sel.value = c[0];
+    sel.onchange = async () => {
+      try { localStorage.setItem('noor-city', sel.value); } catch (e) {}
+      PRAYER = null;
+      await loadPrayer();
+    };
+  } else if (sel) sel.value = c[0];
+  const today = dstr(new Date());
+  const key = 'noor-prayer-' + c[0] + '-' + today;
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
+  if (!data) {
+    try {
+      const u = 'https://api.aladhan.com/v1/timingsByCity?city=' + encodeURIComponent(c[2]) +
+        '&country=' + encodeURIComponent(c[3]) + '&method=' + c[4] + '&date=' + today;
+      const r = await fetch(u, { cache: 'no-store' });
+      const j = await r.json();
+      const t = j && j.data && j.data.timings;
+      if (t) {
+        data = {};
+        PRAYER_KEYS.forEach(([k]) => { data[k] = String(t[k] || '').split(' ')[0]; });
+        try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  const noteEl = $('#prayer-note');
+  if (!data) {
+    const grid = $('#prayer-grid'); if (grid) grid.innerHTML = '';
+    const nextEl = $('#prayer-next');
+    if (nextEl) nextEl.textContent = 'مواقيت الصلاة مش متاحة دلوقتي — اتأكد من الإنترنت وجرب تاني';
+    return;
+  }
+  PRAYER = { city: c, t: data };
+  if (noteEl) { noteEl.hidden = true; }
+  renderPrayer();
+  if (prayerTimer) clearInterval(prayerTimer);
+  prayerTimer = setInterval(renderPrayer, 1000);
+}
+
 async function renderDaily() {
   const hl = $('#hijri-line');
   if (hl) {
     const hj = hijriToday(), gr = gregToday();
     hl.textContent = hj ? (gr + ' • ' + hj) : gr;
   }
+  loadPrayer().catch(() => {});
   const idx = dayIndex() % DAILY_LIST.length;
   const s = DAILY_LIST[idx][0], a = DAILY_LIST[idx][1];
   try {
