@@ -183,6 +183,110 @@ function toast(msg, ms = 2200) {
 }
 const pad3 = n => String(n).padStart(3, '0');
 
+
+/* ---------------- الاستماع للنص (TTS) ---------------- */
+const TTS = {
+  texts: {}, seq: 0, el: null, chunks: [], i: 0, timer: null, active: null,
+  arVoice() {
+    try {
+      if (!window.speechSynthesis) return null;
+      const vs = speechSynthesis.getVoices() || [];
+      return vs.find(v => /^ar([-_]|$)/i.test(v.lang)) || null;
+    } catch (e) { return null; }
+  },
+  stop() {
+    clearTimeout(this.timer); this.timer = null;
+    if (this.el) { try { this.el.pause(); this.el.removeAttribute('src'); this.el.load(); } catch (e) {} this.el = null; }
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    this.chunks = []; this.i = 0;
+    if (this.active) { this.active.classList.remove('on'); this.active.textContent = this.active.dataset.label || '🔊 اسمع'; this.active = null; }
+  },
+  split(t, max) {
+    const clean = String(t || '').replace(/\s+/g, ' ').trim();
+    const parts = [];
+    let cur = '';
+    clean.split(/(?<=[.،؛:!؟])\s+/).forEach(sent => {
+      if ((cur + ' ' + sent).trim().length <= max) { cur = (cur + ' ' + sent).trim(); return; }
+      if (cur) { parts.push(cur); cur = ''; }
+      let rest = sent;
+      while (rest.length > max) {
+        let cut = rest.lastIndexOf(' ', max);
+        if (cut < max * 0.6) cut = max;
+        parts.push(rest.slice(0, cut).trim());
+        rest = rest.slice(cut).trim();
+      }
+      cur = rest;
+    });
+    if (cur) parts.push(cur);
+    return parts.filter(Boolean);
+  },
+  play(btn) {
+    const text = this.texts[btn.dataset.tts];
+    if (!text) return;
+    const same = this.active === btn;
+    this.stop();
+    if (same) return;
+    btn.dataset.label = btn.textContent;
+    btn.textContent = '⏹ وقف';
+    btn.classList.add('on');
+    this.active = btn;
+    const v = this.arVoice();
+    if (v) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = v; u.lang = v.lang; u.rate = 0.92;
+      u.onend = () => this.stop();
+      u.onerror = () => { try { speechSynthesis.cancel(); } catch (e) {} this.audioPath(text, btn); };
+      speechSynthesis.speak(u);
+      return;
+    }
+    this.audioPath(text, btn);
+  },
+  audioPath(text, btn) {
+    this.chunks = this.split(text, 180);
+    this.i = 0;
+    if (!this.chunks.length) { this.stop(); return; }
+    this.active = btn;
+    btn.dataset.label = btn.dataset.label || btn.textContent;
+    btn.textContent = '⏹ وقف';
+    btn.classList.add('on');
+    if (!this.el) this.el = new Audio();
+    const el = this.el;
+    el.onended = () => {
+      this.i++;
+      if (this.active !== btn) return;
+      if (this.i >= this.chunks.length) { this.stop(); return; }
+      this.timer = setTimeout(() => { if (this.active === btn) this.next(btn); }, 250);
+    };
+    el.onerror = () => { this.stop(); toast('الصوت مش راضي يشتغل — جرّب تاني'); };
+    this.next(btn);
+  },
+  next(btn) {
+    if (this.active !== btn) return;
+    const q = this.chunks[this.i];
+    if (!q) { this.stop(); return; }
+    this.el.src = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=' + encodeURIComponent(q);
+    this.el.play().catch(() => { this.stop(); toast('الصوت مش راضي يشتغل — جرّب تاني'); });
+  }
+};
+TTS.speakText = function (text, btn) {
+  const id = 'x' + (++this.seq);
+  this.texts[id] = text;
+  btn.dataset.tts = id;
+  this.play(btn);
+};
+function ttsBtn(text, label) {
+  if (!text) return '';
+  const id = 't' + (++TTS.seq);
+  TTS.texts[id] = text;
+  return '<button class="tts" data-tts="' + id + '" type="button">🔊 ' + (label || 'اسمع') + '</button>';
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tts]');
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  TTS.play(b);
+}, true);
+
 /* ---------------- routing ---------------- */
 const VIEWS = ['home', 'mushaf', 'quran', 'surah', 'hadith', 'book', 'hadithitem', 'dua', 'studio', 'about'];
 function showView(name) {
@@ -213,6 +317,113 @@ async function route() {
 window.addEventListener('hashchange', route);
 
 /* ---------------- home ---------------- */
+
+/* ---------------- آية اليوم + التاريخ الهجري ---------------- */
+const DAILY_LIST = [
+  [2,255],[2,286],[3,139],[3,159],[3,173],[3,200],[4,86],[6,17],[7,180],[9,40],
+  [9,51],[10,62],[11,88],[12,87],[13,28],[14,7],[16,97],[17,80],[18,10],[20,114],
+  [21,87],[24,35],[25,74],[28,24],[29,69],[33,41],[39,53],[40,60],[49,13],[55,13],
+  [57,4],[59,22],[64,11],[65,3],[66,8],[67,2],[93,5],[94,5],[103,3],[112,1]
+];
+function hijriToday() {
+  try { return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); }
+  catch (e) { return ''; }
+}
+function gregToday() {
+  try { return new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); }
+  catch (e) { return ''; }
+}
+function dayIndex() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 0);
+  return Math.floor((now - start) / 86400000);
+}
+let DAILY = null;
+async function renderDaily() {
+  const hl = $('#hijri-line');
+  if (hl) {
+    const hj = hijriToday(), gr = gregToday();
+    hl.textContent = hj ? (gr + ' • ' + hj + ' هـ') : gr;
+  }
+  const idx = dayIndex() % DAILY_LIST.length;
+  const s = DAILY_LIST[idx][0], a = DAILY_LIST[idx][1];
+  try {
+    const chs = await getChapters();
+    const sura = chs[s - 1];
+    const texts = await getSurahText(s);
+    const tafMap = await getTafsirSurah(s).catch(() => ({}));
+    DAILY = { s, a, name: sura.name, text: cleanText(texts[a - 1]), taf: cleanText(tafMap[a] || '') };
+    $('#daily-text').textContent = DAILY.text;
+    $('#daily-taf').textContent = DAILY.taf || 'التفسير مش متاح دلوقتي — افتح السورة تشوفه.';
+    $('#daily-ref').textContent = 'سورة ' + sura.name + ' — الآية ' + toAr(a);
+    $('#daily-date').textContent = gregToday();
+  } catch (e) {
+    $('#daily-text').textContent = 'تعذر تحميل آية اليوم — اتأكد من الإنترنت';
+  }
+}
+async function dailyImage() {
+  if (!DAILY) { toast('لسه بيحمّل'); return; }
+  const W = 1080, H = 1350;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  try { await document.fonts.load('700 100px Amiri'); await document.fonts.load('400 100px CairoUI'); } catch (e) {}
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#05130e'); g.addColorStop(1, '#14402f');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const rg = ctx.createRadialGradient(W / 2, H * 0.3, 0, W / 2, H * 0.3, W * 0.9);
+  rg.addColorStop(0, 'rgba(47,143,107,.28)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  const inset = W * 0.045;
+  ctx.strokeStyle = 'rgba(217,184,98,.5)'; ctx.lineWidth = 3;
+  if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(inset, inset, W - inset * 2, H - inset * 2, 28); ctx.stroke(); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
+  ctx.fillStyle = 'rgba(217,184,98,.95)';
+  ctx.font = '700 34px Amiri, serif';
+  ctx.fillText('نور • آية اليوم', W / 2, 90);
+  let size = 76;
+  const maxW = W - inset * 2 - 60;
+  const fit = (txt, sz) => { ctx.font = '700 ' + sz + 'px Amiri, serif'; return wrapLines(ctx, txt, maxW); };
+  let lines = fit(DAILY.text, size);
+  while (lines.length > 7 && size > 34) { size -= 4; lines = fit(DAILY.text, size); }
+  const lh = size * 1.75;
+  const y = 260 + (lines.length - 1) * lh / 2;
+  ctx.fillStyle = '#f8f4e7';
+  ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12;
+  lines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + i * lh));
+  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+  const ry = y + (lines.length - 1) * lh / 2 + size * 1.1;
+  ctx.fillStyle = 'rgba(217,184,98,.95)';
+  ctx.font = '700 34px Amiri, serif';
+  ctx.fillText('سورة ' + DAILY.name + ' — الآية ' + toAr(DAILY.a), W / 2, ry);
+  if (DAILY.taf) {
+    let ts = 34;
+    const tf = (sz) => { ctx.font = '400 ' + sz + 'px Amiri, serif'; return wrapLines(ctx, DAILY.taf, maxW); };
+    let tl = tf(ts);
+    while (tl.length > 9 && ts > 22) { ts -= 2; tl = tf(ts); }
+    if (tl.length > 9) { tl = tl.slice(0, 9); tl[8] = tl[8].replace(/\s+\S*$/, '') + '…'; }
+    ctx.fillStyle = 'rgba(240,236,224,.9)';
+    const tStart = ry + 70;
+    tl.forEach((ln, i) => ctx.fillText(ln, W / 2, tStart + i * ts * 1.7));
+  }
+  ctx.fillStyle = 'rgba(255,255,255,.45)';
+  ctx.font = '24px CairoUI, sans-serif';
+  ctx.fillText('النص من quran.com • التفسير الميسّر', W / 2, H - 70);
+  const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+  const name = 'آية-اليوم-' + DAILY.s + '-' + DAILY.a + '.png';
+  const file = new File([blob], name, { type: 'image/png' });
+  const url = URL.createObjectURL(blob);
+  const note = $('#daily-note');
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'آية اليوم' }); } catch (e) {}
+  }
+  const a2 = document.createElement('a');
+  a2.href = url; a2.download = name;
+  document.body.appendChild(a2); a2.click(); a2.remove();
+  if (note) { note.hidden = false; note.textContent = 'الصورة اتحفظت في التنزيلات باسم ' + name; }
+  toast('الصورة جاهزة');
+}
+
 async function renderHome() {
   const chs = await getChapters();
   const pick = async () => {
@@ -231,6 +442,12 @@ async function renderHome() {
   };
   show(pick());
   $('#btn-random').onclick = () => show(pick());
+  renderDaily();
+  const di = $('#daily-img'); if (di) di.onclick = dailyImage;
+  const ds = $('#daily-sound');
+  if (ds) ds.onclick = () => { if (DAILY) TTS.speakText(DAILY.text + '. ' + (DAILY.taf || ''), ds); };
+  const dop = $('#daily-open');
+  if (dop) dop.onclick = () => { if (DAILY) location.hash = '#surah/' + DAILY.s + '/' + DAILY.a; };
 }
 
 /* ---------------- quran ---------------- */
@@ -313,6 +530,7 @@ async function renderSurah(n, focus) {
       '<div class="bar">' +
         '<span class="n">' + toAr(a) + '</span>' +
         '<button class="chip" data-play="' + a + '">▶ تلاوة</button>' +
+        ttsBtn(body, 'اسمع') +
         '<button class="chip" data-taf="' + a + '">التفسير</button>' +
         '<button class="chip" data-dl="' + a + '">تحميل</button>' +
         '<button class="chip" data-vid="' + a + '">فيديو</button>' +
@@ -335,8 +553,12 @@ async function renderSurah(n, focus) {
       b.classList.add('on');
       if (!t.textContent) {
         t.textContent = 'بتحميل التفسير…';
-        try { const map = await getTafsirSurah(n); t.textContent = map[a] || 'لا يوجد تفسير لهذه الآية في المصدر.'; }
-        catch (err) { t.textContent = err.message; }
+        try {
+          const map = await getTafsirSurah(n);
+          const tf = map[a] || '';
+          t.textContent = tf || 'لا يوجد تفسير لهذه الآية في المصدر.';
+          if (tf) t.insertAdjacentHTML('beforeend', ttsBtn(tf, 'اسمع التفسير'));
+        } catch (err) { t.textContent = err.message; }
       }
       card.classList.add('open');
     }
@@ -464,7 +686,12 @@ async function openMushTafsir(key) {
   $('#mush-taf-text').textContent = 'بنحمّل التفسير…';
   try {
     const map = await getTafsirSurah(s);
-    $('#mush-taf-text').textContent = map[a] || 'لا يوجد تفسير لهذه الآية في المصدر.';
+    const tfm = map[a] || '';
+    $('#mush-taf-text').textContent = tfm || 'لا يوجد تفسير لهذه الآية في المصدر.';
+    const tafBox = $('#mush-taf-text').parentNode;
+    const oldBtn = tafBox && tafBox.querySelector('[data-tts]');
+    if (oldBtn) oldBtn.remove();
+    if (tfm && tafBox) tafBox.insertAdjacentHTML('beforeend', ttsBtn(tfm, 'اسمع التفسير'));
   } catch (e) { $('#mush-taf-text').textContent = e.message; }
   const marked = MUSHAF.marks.some(m => m.key === key);
   $('#mush-mark-add').textContent = marked ? 'شيل العلامة' : 'حط علامة';
@@ -610,7 +837,7 @@ function drawHadithList() {
     '<a class="item hitem" href="#hadithitem/' + bookState.key + '/' + h.n + '">' +
       '<span class="num">' + toAr(h.n) + '</span>' +
       '<span class="grow"><span class="sub">' + esc(b.chapters[h.b] || b.name) + '</span>' +
-      '<span class="txt">' + esc(h.t) + '</span></span></a>').join('') || '<div class="note">مفيش نتايج</div>';
+      '<span class="txt">' + esc(h.t) + '</span></span>' + ttsBtn(h.t, '') + '</a>').join('') || '<div class="note">مفيش نتايج</div>';
   const more = $('#hadith-more');
   more.hidden = items.length <= slice.length;
   more.textContent = 'المزيد (' + toAr(items.length - slice.length) + ' حديث)';
@@ -633,6 +860,8 @@ async function renderHadithItem(key, num) {
     studio.kind = 'hadith'; studio.hadith = { key, num };
     saveStudio(); location.hash = '#studio';
   };
+  const hiBar = $('#hi-copy') && $('#hi-copy').parentNode;
+  if (hiBar && !hiBar.querySelector('[data-tts]')) hiBar.insertAdjacentHTML('afterbegin', ttsBtn(h.t, 'اسمع الحديث'));
   $('#hi-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(h.t + '\n\n[' + b.name + ' — ' + toAr(h.n) + ']'); toast('اتنسخ'); }
     catch { toast('مش قادر أنسخ'); }
