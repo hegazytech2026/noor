@@ -223,6 +223,8 @@ html[data-qsize="xl"] .mush-text,html[data-qsize="xxl"] .mush-text{line-height:2
 .mush-ayah{cursor:pointer;border-radius:6px;padding:1px 2px}
 .mush-ayah{transition:background .25s,box-shadow .25s}
 .mush-ayah.on{background:rgba(var(--gold-rgb),.18);box-shadow:0 0 0 1px rgba(var(--gold-rgb),.5)}
+.mush-ayah.sel{background:rgba(var(--gold-rgb),.09);box-shadow:inset 0 0 0 1px rgba(var(--gold-rgb),.35)}
+.mush-ayah:active{background:rgba(var(--gold-rgb),.22)}
 .mush-play{display:flex;gap:8px;margin:8px 0 6px;align-items:stretch}
 #mush-rec-name{font-family:Amiri,serif;font-size:1.05rem}
 #mush-scope{margin-bottom:8px}
