@@ -375,17 +375,21 @@ async function renderDaily() {
   }
 }
 let IMG_STYLE = 'clean';
-let IMG_AYAHS = 1;
+let IMG_AYAHS = 3;
 let IMG_BG = 'grad';
 let IMG_SIZE = 'square';
 const IMG_SIZES = { square: [1080,1080], portrait: [1080,1350], story: [1080,1920] };
 function cardAyahs() {
   if (!DAILY) return { text: '', from: 0, to: 0 };
   const all = DAILY.all || [];
-  const maxN = Math.max(1, Math.min(IMG_AYAHS, all.length - DAILY.a + 1));
+  const want = Math.max(1, IMG_AYAHS);
+  let start = DAILY.a;
+  // لو الآية قريبة من آخر السورة، نرجّع البداية لورا عشان العدد المطلوب يدخل
+  if (want <= all.length && start + want - 1 > all.length) start = all.length - want + 1;
+  const n = Math.max(1, Math.min(want, all.length - start + 1));
   const parts = [];
-  for (let i = 0; i < maxN; i++) parts.push(cleanText(all[DAILY.a - 1 + i] || ''));
-  return { text: parts.filter(Boolean).join(' '), from: DAILY.a, to: DAILY.a + maxN - 1 };
+  for (let i = 0; i < n; i++) parts.push(cleanText(all[start - 1 + i] || ''));
+  return { text: parts.filter(Boolean).join(' '), from: start, to: start + n - 1 };
 }
 
 async function drawCleanCard(cv) {
@@ -1189,7 +1193,7 @@ async function preloadJobBgs(job) {
 
 let studio = {
   kind: 'ayah', size: 'v', reciter: 7, bg: 'p1', img: null, rotate: true,
-  font: 'amiri', fontSize: 0, ayahScale: 100, tafsirScale: 100, footer: '', showTafsir: true, ayahCount: 1,
+  font: 'amiri', fontSize: 0, ayahScale: 100, tafsirScale: 100, footer: '', showTafsir: true, ayahCount: 3,
   ayah: { surah: 1, from: 1, to: 1 }, hadith: { key: 'bukhari', num: 1 }, dua: { id: 'd1' }
 };
 let bgImage = null;
