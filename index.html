@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>نور — قرآن وأحاديث وفيديوهات</title>
+<meta name="description" content="تطبيق نور: القرآن كامل بنص عثماني، التفسير الميسّر، تلاوات، الصحيحان والكتب الستة بالدرجة، واستوديو لعمل فيديوهات دينية.">
+<meta name="theme-color" content="#0b1a17">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="appbar">
+  <div class="brand">
+    <span class="logo">نور</span>
+    <span class="tag">قرآن • تفسير • أحاديث • فيديو</span>
+  </div>
+  <a class="icon-btn" href="#about" title="عن التطبيق" aria-label="عن التطبيق">؟</a>
+</header>
+
+<main id="main">
+
+  <!-- ============ HOME ============ -->
+  <section id="view-home" class="view">
+    <div class="hero">
+      <div class="hero-mark">۞</div>
+      <h1>نور</h1>
+      <p>اقرأ، اسمع، واصنع فيديو ديني من آية أو حديث — كل النصوص من مصادرها.</p>
+    </div>
+    <div class="cards">
+      <a class="card" href="#quran">
+        <span class="card-ico">۩</span>
+        <b>القرآن الكريم</b>
+        <small>١١٤ سورة • نص عثماني • تفسير ميسّر</small>
+      </a>
+      <a class="card" href="#hadith">
+        <span class="card-ico">❖</span>
+        <b>الأحاديث</b>
+        <small>البخاري ومسلم والكتب الستة بدرجة الصحة</small>
+      </a>
+      <a class="card" href="#studio">
+        <span class="card-ico">▶</span>
+        <b>استوديو الفيديو</b>
+        <small>فيديو عمودي أو مربع بالصوت والنص</small>
+      </a>
+    </div>
+    <div class="panel" id="home-random">
+      <div class="panel-head"><b>آية اليوم</b><button class="btn ghost small" id="btn-random">آية أخرى</button></div>
+      <div id="random-ayah" class="ayah-text">…</div>
+      <div class="panel-foot" id="random-ref"></div>
+    </div>
+    <div class="note">
+      كل النصوص منقولة من مصادرها المعتمدة (تنزيل، التفسير الميسّر، sunnah.com) — لا يوجد أي نص ديني مولّد آليًا.
+      <a href="#about">عن التطبيق والمصادر</a>
+    </div>
+  </section>
+
+  <!-- ============ QURAN LIST ============ -->
+  <section id="view-quran" class="view">
+    <div class="view-head">
+      <h2>القرآن الكريم</h2>
+      <p class="sub">نص عثماني برواية حفص عن عاصم — المصدر: مشروع تنزيل</p>
+    </div>
+    <div class="searchbar">
+      <input id="quran-search" type="search" placeholder="ابحث باسم السورة أو بكلمة في القرآن…" autocomplete="off">
+      <button class="btn" id="btn-qsearch">بحث</button>
+    </div>
+    <div id="ayah-results"></div>
+    <div id="surah-list" class="list"></div>
+  </section>
+
+  <!-- ============ SURAH READER ============ -->
+  <section id="view-surah" class="view">
+    <div class="view-head sticky">
+      <button class="btn ghost small" id="surah-back">‹ السور</button>
+      <div class="grow">
+        <h2 id="surah-title">…</h2>
+        <p class="sub" id="surah-sub"></p>
+      </div>
+      <button class="btn ghost small" id="surah-play">▶</button>
+      <button class="btn ghost small" id="surah-tafsir-all">التفسير</button>
+    </div>
+    <div id="ayah-list" class="ayah-list"></div>
+    <div class="player-bar" id="player-bar" hidden>
+      <span class="grow" id="pb-label">…</span>
+      <button class="btn ghost small" id="pb-toggle">⏸ إيقاف</button>
+      <button class="btn ghost small" id="pb-stop">⏹</button>
+    </div>
+  </section>
+
+  <!-- ============ HADITH BOOKS ============ -->
+  <section id="view-hadith" class="view">
+    <div class="view-head">
+      <h2>الأحاديث</h2>
+      <p class="sub">من sunnah.com — كل حديث بدرجته ومصدره</p>
+    </div>
+    <div id="book-list" class="list"></div>
+    <div class="note">
+      البخاري ومسلم: أحاديثهما صحيحة بمنهج الكتاب نفسه. السنن الأربعة: الدرجة مذكورة لكل حديث بأسماء العلماء (الألباني، شعيب الأرنؤوط، زبير علي زئي…).
+    </div>
+  </section>
+
+  <!-- ============ BOOK VIEW ============ -->
+  <section id="view-book" class="view">
+    <div class="view-head sticky">
+      <button class="btn ghost small" id="book-back">‹ الكتب</button>
+      <div class="grow">
+        <h2 id="book-title">…</h2>
+        <p class="sub" id="book-sub"></p>
+      </div>
+    </div>
+    <div class="searchbar">
+      <input id="hadith-search" type="search" placeholder="ابحث في نص الأحاديث…" autocomplete="off">
+      <select id="chapter-filter" class="select"><option value="0">كل الكتب</option></select>
+    </div>
+    <div id="hadith-list" class="list"></div>
+    <button class="btn wide" id="hadith-more" hidden>المزيد</button>
+  </section>
+
+  <!-- ============ HADITH ITEM ============ -->
+  <section id="view-hadithitem" class="view">
+    <div class="view-head sticky">
+      <button class="btn ghost small" id="hi-back">‹ رجوع</button>
+      <div class="grow"><h2 id="hi-title">…</h2><p class="sub" id="hi-sub"></p></div>
+    </div>
+    <article class="panel">
+      <div id="hi-text" class="hadith-text"></div>
+      <div id="hi-grades" class="grades"></div>
+      <div class="panel-foot" id="hi-source"></div>
+    </article>
+    <div class="row">
+      <button class="btn primary" id="hi-video">اعمل فيديو بالحديث</button>
+      <button class="btn ghost" id="hi-copy">انسخ النص</button>
+    </div>
+  </section>
+
+  <!-- ============ STUDIO ============ -->
+  <section id="view-studio" class="view">
+    <div class="view-head">
+      <h2>استوديو الفيديو</h2>
+      <p class="sub">اختار آية أو حديث، خلفية، ومقاس — والفيديو بيتعمل على تليفونك</p>
+    </div>
+
+    <div class="studio">
+      <div class="studio-preview">
+        <canvas id="canvas" width="1080" height="1920"></canvas>
+        <div class="preview-badge" id="preview-badge">معاينة</div>
+      </div>
+      <p class="credit">النص والتلاوة من <b>Quran Foundation / quran.com</b> • التلاوة بصوت القارئ المختار • كريدت تلقائي آخر كل فيديو.</p>
+
+      <div class="studio-controls">
+        <div class="seg" id="kind-seg">
+          <button class="seg-btn active" data-kind="ayah">آية</button>
+          <button class="seg-btn" data-kind="hadith">حديث</button>
+        </div>
+
+        <div id="src-ayah" class="field-group">
+          <label>السورة</label>
+          <select id="st-surah" class="select"></select>
+          <div class="row">
+            <div class="grow"><label>من آية</label><input id="st-ayah-from" type="number" min="1" value="1" class="input"></div>
+            <div class="grow"><label>إلى آية</label><input id="st-ayah-to" type="number" min="1" value="1" class="input"></div>
+          </div>
+          <label>القارئ</label>
+          <select id="st-reciter" class="select"></select>
+        </div>
+
+        <div id="src-hadith" class="field-group" hidden>
+          <label>الحديث</label>
+          <div id="st-hadith-picked" class="picked">لم تختار حديثًا بعد</div>
+          <div class="row">
+            <select id="st-book" class="select grow"></select>
+            <button class="btn" id="st-pick-hadith">اختار حديث</button>
+          </div>
+        </div>
+
+        <label>المقاس</label>
+        <div class="seg" id="size-seg">
+          <button class="seg-btn active" data-size="v">عمودي ١٠٨٠×١٩٢٠</button>
+          <button class="seg-btn" data-size="s">مربع ١٠٨٠×١٠٨٠</button>
+        </div>
+
+        <label>الخلفية</label>
+        <div class="swatches" id="bg-swatches"></div>
+        <div class="row">
+          <input type="file" id="bg-file" accept="image/*" hidden>
+          <button class="btn ghost" id="bg-upload">صورة من تليفونك</button>
+          <button class="btn ghost" id="bg-clear" hidden>شيل الصورة</button>
+        </div>
+
+        <label>الخط</label>
+        <div class="seg" id="font-seg">
+          <button class="seg-btn active" data-font="amiri">أميري</button>
+          <button class="seg-btn" data-font="naskh">نسخ</button>
+        </div>
+        <label>حجم الخط <span id="fs-val" class="muted">تلقائي</span></label>
+        <input id="font-size" type="range" min="0" max="120" value="0" step="4">
+
+        <label>نص سفلي (اختياري)</label>
+        <input id="st-footer" class="input" type="text" placeholder="مثال: قناة نفكّها تك" maxlength="40">
+
+        <div class="row">
+          <button class="btn primary grow" id="btn-preview">معاينة بالصوت</button>
+          <button class="btn ghost" id="btn-resume" hidden>واصل</button>
+          <button class="btn primary grow" id="btn-export">تصدير الفيديو</button>
+        </div>
+        <div id="export-status" class="status" hidden></div>
+        <div id="export-done" class="panel" hidden>
+          <div class="panel-head"><b>الفيديو جاهز</b></div>
+          <div id="export-info" class="muted"></div>
+          <a id="export-download" class="btn primary wide" download>احفظ الفيديو</a>
+          <p class="muted small" id="export-hint">الملف بيتحفظ في مجلد التنزيلات (Downloads) على تليفونك.</p>
+        </div>
+        <p class="muted small">التصدير بيشتغل على المتصفح نفسه (بدون سيرفر). لو تليفونك مش بيدعم mp4 هيطلع webm وده شغال على يوتيوب/تيك توك بعد التحويل.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ABOUT ============ -->
+  <section id="view-about" class="view">
+    <div class="view-head">
+      <h2>عن التطبيق والمصادر</h2>
+      <p class="sub">كل نص هنا منقول من مصدره — مفيش أي محتوى ديني مولّد بالذكاء الاصطناعي</p>
+    </div>
+    <div class="panel">
+      <h3>القرآن الكريم</h3>
+      <p>النص العثماني برواية حفص عن عاصم من <b>quran.com</b> (Quran Foundation) — بيتحمّل وقت الاستخدام من الواجهة الرسمية api.quran.com، بدون أي تعديل. عدد الآيات ٦٢٣٦.</p>
+      <h3>التفسير</h3>
+      <p><b>التفسير الميسّر</b> الصادر عن مجمع الملك فهد لطباعة المصحف الشريف، بيتحمّل وقت الاستخدام من api.quran.com (tafsir id 16).</p>
+      <h3>التلاوات</h3>
+      <p>ملفات mp3 لكل آية من شبكة quran.com (verses.quran.com و mirrors.quranicaudio.com)، وقت الاستخدام. القرّاء: مشاري العفاسي، عبد الباسط عبد الصمد (مرتل ومجوّد)، محمود خليل الحصري، محمد صديق المنشاوي، الحصري المعلّم.</p>
+      <h3>الأحاديث</h3>
+      <p>نصوص الأحاديث وأرقامها وأبوابها من <b>sunnah.com</b> عبر مجموعة fawazahmed0/hadith-api (رخصة CC0)، وأسماء الأبواب العربية من مستودع AhmedBaset/hadith-json.</p>
+      <p><b>درجة الصحة:</b> البخاري ومسلم — الحديث صحيح بمنهج الكتاب نفسه (أخرجه البخاري/مسلم في صحيحه). السنن الأربعة — الدرجة كما ذكرها العلماء في sunnah.com (الألباني، شعيب الأرنؤوط، زبير علي زئي، أبو غدة، محمد فؤاد عبد الباقي، أحمد محمد شاكر، بشار عواد معروف، محمد محيي الدين عبد الحميد).</p>
+      <h3>الكريدت والترخيص</h3>
+      <p><b>النص القرآني والتفسير والتلاوات من Quran Foundation / quran.com</b> — بتتحمّل وقت الاستخدام من واجهات quran.com الرسمية، ومش متشحونة ولا معاد توزيعها كملفات أو dataset داخل التطبيق. الاستخدام شخصي، وممنوع بيع المحتوى أو إعادة توزيعه.</p>
+      <p>كل فيديو بيطلع من الاستوديو بيحتوي كريدت ثابت في أسفل الشاشة (اسم القارئ + المصدر)، وكريدت ختامي ثانيتين في آخر الفيديو.</p>
+      <h3>الخطوط</h3>
+      <p>Amiri و Cairo — رخصة SIL Open Font License.</p>
+      <h3>البيانات</h3>
+      <p>النص والتفسير والتلاوات بتتحمّل من quran.com وقت الاستخدام وبتتخزن في كاش المتصفح على جهازك، فالتطبيق بيشتغل بدون إنترنت بعد أول استخدام لكل سورة. مفيش أي نص قرآني أو تفسير متشحون داخل ملفات التطبيق.</p>
+      <h3>ملاحظات</h3>
+      <p>التطبيق للاستخدام الشخصي. راجع أي حديث أو تفسير مع مصدره قبل النشر، والمرجع النهائي دائمًا هو كتب العلم وأهلها.</p>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabbar">
+  <a href="#home" data-tab="home"><span>⌂</span>الرئيسية</a>
+  <a href="#quran" data-tab="quran"><span>۩</span>القرآن</a>
+  <a href="#hadith" data-tab="hadith"><span>❖</span>الأحاديث</a>
+  <a href="#studio" data-tab="studio"><span>▶</span>استوديو</a>
+</nav>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
