@@ -311,3 +311,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .lesson{margin-top:10px}
 .lesson .btn{width:100%;justify-content:center}
 .lesson p{text-align:center;margin:6px 0 0}
+
+/* كارت واحد بس: اختيار الستايل متشالش */
+#img-styles{display:none!important}
