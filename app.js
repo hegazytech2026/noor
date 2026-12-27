@@ -411,9 +411,10 @@ async function drawCleanCard(cv) {
     const tw = ctx.measureText(headText).width;
     const totalW = tw + cresR * 2 + gap;
     const left = W / 2 - totalW / 2;
+    const right = W / 2 + totalW / 2;
     ctx.fillStyle = '#111111';
     ctx.fillText(headText, left + tw / 2, hY);
-    drawCrescent(ctx, left + tw + gap + cresR, hY - hSize * 0.06, cresR, '#d9b45c', '#ffffff');
+    drawCrescent(ctx, right - cresR, hY - hSize * 0.05, cresR, '#d9b45c', '#ffffff');
   }
   // الآية: قياس فعلي + تصغير لحد ما تدخل
   const top = H * 0.255;
