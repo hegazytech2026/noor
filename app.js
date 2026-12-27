@@ -30,24 +30,78 @@ async function loadGz(path, label) {
   return JSON.parse(text);
 }
 
-let QURAN = null, TAFSIR = null;
-const bookCache = {};
+/* ---------- Quran data: من API وقت الاستخدام (مفيش أي نص قرآني متشحون في الريبو) ---------- */
+const QURAN_API = 'https://api.quran.com/api/v4';
+const API_CACHE = 'noor-api-v1';
 
-async function getQuran() {
-  if (!QURAN) {
-    QURAN = await loadGz('quran.json.gz', 'القرآن');
-    let off = 0;
-    QURAN.offsets = QURAN.surahs.map(s => { const o = off; off += s.ayat; return o; });
+async function apiGet(url, label) {
+  let res;
+  try {
+    const cache = await caches.open(API_CACHE);
+    res = await cache.match(url);
+    if (!res) {
+      res = await fetch(url);
+      if (!res.ok) throw new Error(String(res.status));
+      cache.put(url, res.clone()).catch(() => {});
+    }
+  } catch (e) {
+    throw new Error('تعذر تحميل ' + label + ' من quran.com — اتأكد من الإنترنت');
   }
-  return QURAN;
+  return res.json();
 }
-async function getTafsir() {
-  if (!TAFSIR) TAFSIR = await loadGz('tafsir.json.gz', 'التفسير');
-  return TAFSIR;
+
+let CHAPTERS = null;
+const SURAH_TEXT = {};
+const TAFSIR_TEXT = {};
+
+async function getChapters() {
+  if (CHAPTERS) return CHAPTERS;
+  const d = await apiGet(QURAN_API + '/chapters?language=ar', 'فهرس السور');
+  CHAPTERS = d.chapters.map(c => ({
+    n: c.id, name: c.name_arabic, ayat: c.verses_count,
+    type: c.revelation_place === 'makkah' ? 'مكية' : 'مدنية',
+    basmala: !!c.bismillah_pre
+  }));
+  return CHAPTERS;
 }
-async function getBook(key) {
-  if (!bookCache[key]) bookCache[key] = await loadGz('hadith-' + key + '.json.gz', 'الأحاديث');
-  return bookCache[key];
+
+async function getSurahText(n) {
+  if (SURAH_TEXT[n]) return SURAH_TEXT[n];
+  const d = await apiGet(QURAN_API + '/quran/verses/uthmani?chapter_number=' + n, 'نص سورة ' + n);
+  SURAH_TEXT[n] = d.verses.map(v => (v.text_uthmani || '').trim());
+  return SURAH_TEXT[n];
+}
+
+async function getTafsirSurah(n) {
+  if (TAFSIR_TEXT[n]) return TAFSIR_TEXT[n];
+  const d = await apiGet(QURAN_API + '/tafsirs/16/by_chapter/' + n, 'تفسير سورة ' + n);
+  const map = {};
+  (d.tafsirs || []).forEach(t => { const a = +(t.verse_key || '').split(':')[1]; if (a) map[a] = (t.text || '').trim(); });
+  TAFSIR_TEXT[n] = map;
+  return map;
+}
+
+/* كل النص — للبحث بس، وبيتحمّل وقت الاستخدام مرة واحدة */
+let ALL_TEXT = null;
+async function getAllTexts(onProgress) {
+  if (ALL_TEXT) return ALL_TEXT;
+  const chs = await getChapters();
+  const arr = new Array(114);
+  let i = 0, done = 0;
+  const worker = async () => {
+    while (i < 114) {
+      const k = ++i;
+      arr[k - 1] = await getSurahText(k);
+      done++;
+      if (onProgress) onProgress(done / 114);
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+  const offsets = [];
+  let off = 0;
+  chs.forEach(c => { offsets.push(off); off += c.ayat; });
+  ALL_TEXT = { surahs: chs, offsets, ayahs: [].concat(...arr) };
+  return ALL_TEXT;
 }
 
 const BOOKS = [
@@ -109,16 +163,20 @@ window.addEventListener('hashchange', route);
 
 /* ---------------- home ---------------- */
 async function renderHome() {
-  const q = await getQuran();
-  const pick = () => {
-    const i = Math.floor(Math.random() * q.ayahs.length);
-    let s = 0; while (s < 113 && q.offsets[s + 1] <= i) s++;
-    return { s: s + 1, a: i - q.offsets[s] + 1, t: q.ayahs[i] };
+  const chs = await getChapters();
+  const pick = async () => {
+    const c = chs[Math.floor(Math.random() * chs.length)];
+    const texts = await getSurahText(c.n);
+    const a = 1 + Math.floor(Math.random() * texts.length);
+    return { s: c.n, name: c.name, a, t: texts[a - 1] };
   };
-  const show = (x) => {
-    $('#random-ayah').textContent = x.t;
-    $('#random-ref').innerHTML = 'سورة ' + esc(q.surahs[x.s - 1].name) + ' — الآية ' + toAr(x.a) +
-      ' • <a href="#surah/' + x.s + '/' + x.a + '" style="color:var(--gold)">افتح السورة</a>';
+  const show = async (x) => {
+    try {
+      const v = await x;
+      $('#random-ayah').textContent = v.t;
+      $('#random-ref').innerHTML = 'سورة ' + esc(v.name) + ' — الآية ' + toAr(v.a) +
+        ' • <a href="#surah/' + v.s + '/' + v.a + '" style="color:var(--gold)">افتح السورة</a>';
+    } catch (e) { toast(e.message); }
   };
   show(pick());
   $('#btn-random').onclick = () => show(pick());
@@ -126,13 +184,13 @@ async function renderHome() {
 
 /* ---------------- quran ---------------- */
 async function renderQuranList() {
-  const q = await getQuran();
+  const chs = await getChapters();
   const input = $('#quran-search');
   const list = $('#surah-list');
   const results = $('#ayah-results');
   const drawList = (filter = '') => {
     const f = normAr(filter);
-    const rows = q.surahs.filter(s => !f || normAr(s.name).includes(f) || String(s.n) === filter.trim());
+    const rows = chs.filter(s => !f || normAr(s.name).includes(f) || String(s.n) === filter.trim());
     list.innerHTML = rows.map(s =>
       '<a class="item" href="#surah/' + s.n + '">' +
         '<span class="num">' + toAr(s.n) + '</span>' +
@@ -145,7 +203,8 @@ async function renderQuranList() {
   const doSearch = async () => {
     const term = normAr(input.value);
     if (term.length < 3) { toast('اكتب ٣ حروف على الأقل للبحث في الآيات'); return; }
-    results.innerHTML = '<div class="note">ببحث في كل القرآن…</div>';
+    results.innerHTML = '<div class="note">بنزّل النص كامل أول مرة (مرة واحدة بس)…</div>';
+    const q = await getAllTexts(p => { results.innerHTML = '<div class="note">بنزّل النص كامل… ' + Math.round(p * 100) + '%</div>'; });
     const hits = [];
     for (let i = 0; i < q.ayahs.length; i++) {
       if (normAr(q.ayahs[i]).includes(term)) {
@@ -167,7 +226,7 @@ async function renderQuranList() {
   input.onkeydown = e => { if (e.key === 'Enter') doSearch(); };
 }
 
-const ayahAudio = (s, a, rec = 'Alafasy_128kbps') => 'https://everyayah.com/data/' + rec + '/' + pad3(s) + pad3(a) + '.mp3';
+const ayahAudio = (s, a, rec) => reciterById(rec).dir + pad3(s) + pad3(a) + '.mp3';
 
 async function downloadAudio(url, filename) {
   toast('بينزل الملف…');
@@ -184,20 +243,18 @@ async function downloadAudio(url, filename) {
 }
 
 async function renderSurah(n, focus) {
-  const q = await getQuran();
-  const s = q.surahs[n - 1];
+  const chs = await getChapters();
+  const s = chs[n - 1];
   if (!s) { location.hash = '#quran'; return; }
+  const texts = await getSurahText(n);
   $('#surah-title').textContent = 'سورة ' + s.name;
   $('#surah-sub').textContent = s.type + ' • ' + toAr(s.ayat) + ' آية • ترتيبها ' + toAr(n);
   const box = $('#ayah-list');
-  const off = q.offsets[n - 1];
   box.innerHTML = Array.from({ length: s.ayat }, (_, i) => {
     const a = i + 1;
-    const raw = q.ayahs[off + i];
-    const hasBas = a === 1 && s.basmala && raw.indexOf(q.basmala) === 0;
-    const body = hasBas ? raw.slice(q.basmala.length).trim() : raw;
+    const raw = texts[i];
+    const body = raw;
     return '<div class="ayah" id="ayah-' + a + '" data-a="' + a + '">' +
-      (hasBas ? '<div class="basmala">' + esc(q.basmala) + '</div>' : '') +
       '<div class="txt">' + esc(body) + '</div>' +
       '<div class="bar">' +
         '<span class="n">' + toAr(a) + '</span>' +
@@ -224,7 +281,7 @@ async function renderSurah(n, focus) {
       b.classList.add('on');
       if (!t.textContent) {
         t.textContent = 'بتحميل التفسير…';
-        try { const tf = await getTafsir(); t.textContent = tf[off + a - 1] || 'لا يوجد تفسير.'; }
+        try { const map = await getTafsirSurah(n); t.textContent = map[a] || 'لا يوجد تفسير لهذه الآية في المصدر.'; }
         catch (err) { t.textContent = err.message; }
       }
       card.classList.add('open');
@@ -236,10 +293,10 @@ async function renderSurah(n, focus) {
     allOn = !allOn;
     if (allOn) {
       try {
-        const tf = await getTafsir();
+        const map = await getTafsirSurah(n);
         $$('#ayah-list .ayah').forEach(card => {
           const a = +card.dataset.a;
-          card.querySelector('.taf').textContent = tf[off + a - 1] || 'لا يوجد تفسير.';
+          card.querySelector('.taf').textContent = map[a] || 'لا يوجد تفسير لهذه الآية في المصدر.';
           card.classList.add('open');
           card.querySelector('[data-taf]').classList.add('on');
         });
@@ -339,13 +396,14 @@ async function renderHadithItem(key, num) {
 
 /* ================= STUDIO ================= */
 const RECITERS = [
-  { id: 'Alafasy_128kbps', name: 'مشاري العفاسي' },
-  { id: 'Abdul_Basit_Murattal_192kbps', name: 'عبد الباسط عبد الصمد (مرتل)' },
-  { id: 'Abdul_Basit_Mujawwad_128kbps', name: 'عبد الباسط عبد الصمد (مجوّد)' },
-  { id: 'Husary_128kbps', name: 'محمود خليل الحصري' },
-  { id: 'Minshawy_Murattal_128kbps', name: 'محمد صديق المنشاوي (مرتل)' },
-  { id: 'Husary_Muallim_128kbps', name: 'الحصري (المعلّم)' }
+  { id: 7,  name: 'مشاري العفاسي', dir: 'https://verses.quran.com/Alafasy/mp3/' },
+  { id: 2,  name: 'عبد الباسط عبد الصمد (مرتل)', dir: 'https://verses.quran.com/AbdulBaset/Murattal/mp3/' },
+  { id: 1,  name: 'عبد الباسط عبد الصمد (مجوّد)', dir: 'https://verses.quran.com/AbdulBaset/Mujawwad/mp3/' },
+  { id: 6,  name: 'محمود خليل الحصري', dir: 'https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/' },
+  { id: 9,  name: 'محمد صديق المنشاوي (مرتل)', dir: 'https://verses.quran.com/Minshawi/Murattal/mp3/' },
+  { id: 12, name: 'الحصري (المعلّم)', dir: 'https://mirrors.quranicaudio.com/everyayah/Husary_Muallim_128kbps/' }
 ];
+const reciterById = (id) => RECITERS.find(r => r.id === +id) || RECITERS[0];
 const BGS = [
   { id: 'g1', name: 'أخضر ليلي', c1: '#05130e', c2: '#14402f', glow: '#2f8f6b' },
   { id: 'g2', name: 'كحلي', c1: '#060c18', c2: '#152b47', glow: '#3d6ea8' },
@@ -356,7 +414,7 @@ const BGS = [
 ];
 
 let studio = {
-  kind: 'ayah', size: 'v', reciter: 'Alafasy_128kbps', bg: 'g1', img: null,
+  kind: 'ayah', size: 'v', reciter: 7, bg: 'g1', img: null,
   font: 'amiri', fontSize: 0, footer: '',
   ayah: { surah: 1, from: 1, to: 1 }, hadith: { key: 'bukhari', num: 1 }
 };
@@ -461,6 +519,21 @@ function drawPage(ctx, W, H, page, progress) {
   const L = layoutBox(W, H);
   drawBg(ctx, W, H);
   drawFrame(ctx, W, H);
+  if (page.seg.credit) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(217,184,98,.95)';
+    ctx.font = '700 ' + Math.round(W * 0.045) + 'px ' + fam();
+    ctx.fillText(page.seg.creditTitle || 'شكرًا للمشاهدة', W / 2, H * 0.42);
+    ctx.fillStyle = '#f4efe2';
+    ctx.font = '700 ' + Math.round(W * 0.032) + 'px ' + fam();
+    ctx.fillText(page.seg.creditBody || '', W / 2, H * 0.50);
+    if (page.seg.creditSub) {
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.font = Math.round(W * 0.026) + 'px CairoUI, sans-serif';
+      ctx.fillText(page.seg.creditSub, W / 2, H * 0.56);
+    }
+    return;
+  }
 
   const titleSize = Math.round(W * 0.036);
   ctx.textAlign = 'center';
@@ -519,6 +592,11 @@ function drawPage(ctx, W, H, page, progress) {
     ctx.fillStyle = 'rgba(255,255,255,.4)';
     ctx.fillText(toAr(page.part) + ' / ' + toAr(page.parts), W / 2, L.textTop - W * 0.035);
   }
+  if (!page.seg.credit) {
+    ctx.font = Math.round(W * 0.019) + 'px CairoUI, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.42)';
+    ctx.fillText(page.seg.creditLine || '', W / 2, H - H * 0.032);
+  }
   const bw = (W - W * 0.035 * 2) * Math.max(0, Math.min(1, progress || 0));
   ctx.fillStyle = 'rgba(217,184,98,.9)';
   ctx.fillRect(W - W * 0.035 - bw, H - H * 0.022, bw, Math.max(2, H * 0.0035));
@@ -533,7 +611,7 @@ async function ensureAudio() {
 }
 async function fetchDecode(url, ac) {
   const r = await fetch(url);
-  if (!r.ok) throw new Error('تعذر تحميل التلاوة من everyayah');
+  if (!r.ok) throw new Error('تعذر تحميل التلاوة من quran.com');
   const ab = await r.arrayBuffer();
   return await new Promise((res, rej) => ac.decodeAudioData(ab, res, rej));
 }
@@ -568,7 +646,7 @@ async function loadAyahBuffer(ac, url) {
 /* مشغّل متواصل (gapless) لسورة كاملة من آية معينة */
 const Player = {
   ac: null, surah: 1, state: 'idle', sources: [], timeline: [], timer: null, pos: null,
-  reciter: 'Alafasy_128kbps',
+  reciter: 7,
   async init() { if (!this.ac) this.ac = await ensureAudio(); return this.ac; },
   clearSources() {
     this.sources.forEach(s => { try { s.stop(); } catch (e) {} });
@@ -587,8 +665,8 @@ const Player = {
   async play(surah, fromAyah, offset) {
     await this.init();
     this.clearSources();
-    const q = await getQuran();
-    const s = q.surahs[surah - 1];
+    const chs = await getChapters();
+    const s = chs[surah - 1];
     this.surah = surah; this.state = 'playing'; this.pos = null;
     this.timeline = [];
     this.bar(true);
@@ -637,8 +715,7 @@ const Player = {
     const bar = $('#player-bar');
     if (!bar) return;
     bar.hidden = !show;
-    const q = QURAN;
-    const name = q ? q.surahs[this.surah - 1].name : '';
+    const name = CHAPTERS ? CHAPTERS[this.surah - 1].name : '';
     const cur = this.timeline.find(x => this.ac && this.ac.currentTime >= x.start && this.ac.currentTime < x.end);
     const a = this.state === 'paused' && this.pos ? this.pos.ayah : (cur ? cur.ayah : this.timeline.length ? this.timeline[this.timeline.length - 1].ayah : 1);
     $('#pb-label').textContent = 'سورة ' + name + ' — آية ' + toAr(a) + (this.state === 'paused' ? ' (متوقف)' : '');
@@ -649,22 +726,21 @@ const Player = {
 /* ---- job ---- */
 async function buildJob() {
   if (studio.kind === 'ayah') {
-    const q = await getQuran();
+    const chs = await getChapters();
     const s = Math.min(114, Math.max(1, +studio.ayah.surah || 1));
-    const sura = q.surahs[s - 1];
+    const sura = chs[s - 1];
+    const texts = await getSurahText(s);
     let from = Math.min(Math.max(1, +studio.ayah.from || 1), sura.ayat);
     let to = Math.min(Math.max(from, +studio.ayah.to || from), sura.ayat);
     if (to - from > 19) to = from + 19;
     const segs = [];
     for (let a = from; a <= to; a++) {
-      const raw = q.ayahs[q.offsets[s - 1] + a - 1];
-      const hasBas = a === 1 && sura.basmala && raw.indexOf(q.basmala) === 0;
       segs.push({
-        basmala: hasBas ? q.basmala : null,
-        text: hasBas ? raw.slice(q.basmala.length).trim() : raw,
+        text: texts[a - 1],
         top: 'سورة ' + sura.name,
         ref: 'سورة ' + sura.name + ' — الآية ' + toAr(a),
-        audio: 'https://everyayah.com/data/' + studio.reciter + '/' + pad3(s) + pad3(a) + '.mp3',
+        audio: ayahAudio(s, a, studio.reciter),
+        creditLine: 'تلاوة: ' + reciterById(studio.reciter).name + ' • النص من quran.com',
         base: 'آية-' + sura.name + '-' + toAr(a)
       });
     }
@@ -680,6 +756,7 @@ async function buildJob() {
       top: b.chapters[h.b] || b.name,
       ref: b.name + ' — حديث ' + toAr(h.n),
       grade: gradeLine(h.g),
+      creditLine: 'المصدر: ' + b.name + ' • sunnah.com',
       audio: null,
       base: 'حديث-' + bookMeta(key).short + '-' + toAr(h.n)
     }]
@@ -766,6 +843,15 @@ async function runStudio(record, resumeFrom) {
         seg.duration = Math.min(30, Math.max(6, seg.text.length * 0.075));
       }
     }
+    const creditSeg = {
+      credit: true, duration: 2, text: '', top: '', ref: '',
+      creditTitle: 'شكرًا للمشاهدة',
+      creditBody: job.kind === 'ayah' ? 'النص والتلاوة من Quran Foundation / quran.com' : 'نص الحديث من sunnah.com',
+      creditSub: job.kind === 'ayah' ? 'تلاوة: ' + reciterById(studio.reciter).name : ''
+    };
+    job.segs.push(creditSeg);
+    pages.push({ seg: creditSeg, lines: [], size: 40, lh: 60, part: 1, parts: 1 });
+
     for (const seg of job.segs) {
       const n = pages.filter(p => p.seg === seg).length || 1;
       seg.perPage = seg.duration / n;
@@ -882,15 +968,15 @@ function initStudio() {
   const surahSel = $('#st-surah');
   const bookSel = $('#st-book');
   $('#st-reciter').innerHTML = RECITERS.map(r => '<option value="' + r.id + '">' + r.name + '</option>').join('');
-  $('#st-reciter').value = studio.reciter;
+  $('#st-reciter').value = String(studio.reciter);
   bookSel.innerHTML = BOOKS.map(b => '<option value="' + b.key + '">' + b.name + '</option>').join('');
   bookSel.value = studio.hadith.key;
   $('#st-footer').value = studio.footer || '';
   $('#st-ayah-from').value = studio.ayah.from;
   $('#st-ayah-to').value = studio.ayah.to;
 
-  getQuran().then(q => {
-    surahSel.innerHTML = q.surahs.map(s => '<option value="' + s.n + '">' + toAr(s.n) + '. سورة ' + s.name + '</option>').join('');
+  getChapters().then(chs => {
+    surahSel.innerHTML = chs.map(s => '<option value="' + s.n + '">' + toAr(s.n) + '. سورة ' + s.name + '</option>').join('');
     surahSel.value = studio.ayah.surah;
   }).catch(e => toast(e.message));
 
@@ -942,7 +1028,7 @@ function initStudio() {
   surahSel.onchange = () => { studio.ayah.surah = +surahSel.value; studio.ayah.from = 1; studio.ayah.to = 1; $('#st-ayah-from').value = 1; $('#st-ayah-to').value = 1; saveStudio(); refreshPreview(); };
   $('#st-ayah-from').onchange = (e) => { studio.ayah.from = +e.target.value || 1; if (studio.ayah.to < studio.ayah.from) { studio.ayah.to = studio.ayah.from; $('#st-ayah-to').value = studio.ayah.to; } saveStudio(); refreshPreview(); };
   $('#st-ayah-to').onchange = (e) => { studio.ayah.to = Math.max(studio.ayah.from, +e.target.value || 1); e.target.value = studio.ayah.to; saveStudio(); refreshPreview(); };
-  $('#st-reciter').onchange = (e) => { studio.reciter = e.target.value; saveStudio(); };
+  $('#st-reciter').onchange = (e) => { studio.reciter = +e.target.value; saveStudio(); };
   bookSel.onchange = (e) => { studio.hadith.key = e.target.value; saveStudio(); };
   $('#st-footer').oninput = (e) => { studio.footer = e.target.value; saveStudio(); };
   $('#font-size').oninput = (e) => {
@@ -994,14 +1080,12 @@ async function refreshPreview() {
   let seg;
   try {
     if (studio.kind === 'ayah') {
-      const q = await getQuran();
+      const chs = await getChapters();
       const s = Math.min(114, Math.max(1, +studio.ayah.surah || 1));
-      const sura = q.surahs[s - 1];
+      const sura = chs[s - 1];
       const a = Math.min(Math.max(1, +studio.ayah.from || 1), sura.ayat);
-      const raw = q.ayahs[q.offsets[s - 1] + a - 1];
-      const hasBas = a === 1 && sura.basmala && raw.indexOf(q.basmala) === 0;
-      seg = { basmala: hasBas ? q.basmala : null, text: hasBas ? raw.slice(q.basmala.length).trim() : raw,
-              top: 'سورة ' + sura.name, ref: 'سورة ' + sura.name + ' — الآية ' + toAr(a) };
+      const texts = await getSurahText(s);
+      seg = { text: texts[a - 1], top: 'سورة ' + sura.name, ref: 'سورة ' + sura.name + ' — الآية ' + toAr(a) };
     } else {
       const b = await getBook(studio.hadith.key).catch(() => null);
       const h = b && (b.items.find(x => x.n === +studio.hadith.num) || b.items[0]);

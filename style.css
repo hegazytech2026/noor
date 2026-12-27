@@ -192,3 +192,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .ayah.playing{outline:2px solid var(--gold);outline-offset:2px}
 
 .basmala{font-family:Amiri,serif;color:var(--gold);text-align:center;font-size:1.15rem;margin-bottom:4px}
+
+.credit{color:var(--muted);font-size:.72rem;line-height:1.6;margin:6px 0 0;text-align:center}
+.credit b{color:var(--gold)}
