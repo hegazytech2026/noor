@@ -511,7 +511,7 @@ async function renderDaily() {
   }
 }
 let IMG_STYLE = 'clean';
-let IMG_AYAHS = 3;
+let IMG_AYAHS = 1;
 let IMG_BG = 'grad';
 let IMG_SIZE = 'square';
 const IMG_SIZES = { square: [1080,1080], portrait: [1080,1350], story: [1080,1920] };
@@ -532,6 +532,13 @@ function cardAyahs() {
   const parts = [];
   for (let i = 0; i < n; i++) parts.push({ a: start + i, text: all[start - 1 + i] || '' });
   return { text: joinAyahs(parts), from: start, to: start + n - 1 };
+}
+function cardRef() {
+  if (!DAILY) return '';
+  const ca = cardAyahs();
+  const from = ca.from || DAILY.a, to = ca.to || DAILY.a;
+  if (to > from) return 'سورة ' + DAILY.name + ' — الآيات ' + toAr(from) + '–' + toAr(to);
+  return 'سورة ' + DAILY.name + ' — الآية ' + toAr(from);
 }
 
 async function drawCleanCard(cv) {
@@ -562,23 +569,67 @@ async function drawCleanCard(cv) {
     ctx.fillText(headText, left + tw / 2, hY);
     drawCrescent(ctx, right - cresR, hY - hSize * 0.05, cresR, accentHex(), '#ffffff');
   }
-  // الآية: قياس فعلي + تصغير لحد ما تدخل
-  const top = H * 0.255;
-  const bottom = H * 0.875;
-  const avail = bottom - top;
+  // الآية + التفسير + سطر المرجع
+  const top = H * 0.225;
+  const refY = H * 0.9;
+  const tafBottom = refY - H * 0.055;
+  const avail = tafBottom - top;
   const src = cardAyahs().text || DAILY.text;
-  let size = Math.round(124 * unit), lines = [], lh = 0;
-  for (; size >= Math.round(12 * unit); size -= Math.max(1, Math.round(2 * unit))) {
+  const taf = cleanText(DAILY.taf || '');
+  const refTxt = cardRef();
+  const GAP_TAF = H * 0.05;
+  let best = null;
+  for (let size = Math.round(124 * unit); size >= Math.round(14 * unit); size -= Math.max(1, Math.round(2 * unit))) {
     ctx.font = '700 ' + size + 'px Amiri, serif';
-    lines = ayLayout(ctx, src, maxW, size, '700', 'Amiri, serif').lines.filter(l => l.some(t => /[\u0621-\u064A]/.test(t.s)));
-    lh = size * 1.85;
-    if (lines.length * lh <= avail) break;
+    const lines = ayLayout(ctx, src, maxW, size, '700', 'Amiri, serif').lines.filter(l => l.some(t => /[\u0621-\u064A]/.test(t.s)));
+    const lh = size * 1.85;
+    const ah = lines.length * lh;
+    const room = avail - ah - GAP_TAF;
+    if (taf && room < 34 * unit) continue;
+    let tsize = 0, tlines = [];
+    if (taf) {
+      for (tsize = Math.round(42 * unit); tsize >= Math.round(15 * unit); tsize -= Math.max(1, Math.round(2 * unit))) {
+        ctx.font = '400 ' + tsize + 'px Amiri, serif';
+        tlines = wrapLines(ctx, taf, maxW * 0.95).filter(l => /[\u0621-\u064A]/.test(l));
+        if (tlines.length * tsize * 1.62 <= room) break;
+      }
+      const need = tlines.length * tsize * 1.62;
+      if (need > room) {
+        const mx = Math.max(1, Math.floor(room / (tsize * 1.62)));
+        if (tlines.length > mx) {
+          tlines = tlines.slice(0, mx);
+          tlines[mx - 1] = tlines[mx - 1].replace(/\s+\S*$/, '') + '…';
+        }
+      }
+    }
+    best = { size, lines, lh, ah, tsize, tlines };
+    if (!taf || tlines.length * tsize * 1.62 <= room) break;
   }
-  const blockH = lines.length * lh;
-  const startY = top + (avail - blockH) / 2 + lh / 2;
+  if (!best) best = { size: Math.round(40 * unit), lines: [], lh: 0, ah: 0, tsize: 0, tlines: [] };
+  const tafH = best.tlines.length ? best.tlines.length * best.tsize * 1.62 : 0;
+  const blockH = best.ah + (tafH ? GAP_TAF + tafH : 0);
+  const y0 = top + Math.max(0, (avail - blockH) / 2);
   ctx.fillStyle = '#0d0d0d';
-  ctx.font = '700 ' + size + 'px Amiri, serif';
-  lines.forEach((ln, i) => ayDrawLine(ctx, ln, W / 2, startY + lh * i, size, accentHex(), '#0d0d0d', '700', 'Amiri, serif'));
+  ctx.font = '700 ' + best.size + 'px Amiri, serif';
+  best.lines.forEach((ln, i) => ayDrawLine(ctx, ln, W / 2, y0 + best.lh * (i + 0.5), best.size, accentHex(), '#0d0d0d', '700', 'Amiri, serif'));
+  if (best.tlines.length) {
+    const ty = y0 + best.ah + GAP_TAF;
+    ctx.strokeStyle = accentRgb('.55');
+    ctx.lineWidth = Math.max(2, Math.round(3 * unit));
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - W * 0.085, ty - GAP_TAF * 0.45);
+    ctx.lineTo(W / 2 + W * 0.085, ty - GAP_TAF * 0.45);
+    ctx.stroke();
+    ctx.fillStyle = '#3a3a3a';
+    ctx.font = '400 ' + best.tsize + 'px Amiri, serif';
+    best.tlines.forEach((ln, i) => ctx.fillText(ln, W / 2, ty + best.tsize * 1.62 * (i + 0.5)));
+  }
+  ctx.fillStyle = accentHex();
+  ctx.font = '700 ' + Math.round(40 * unit) + 'px Amiri, serif';
+  ctx.fillText(refTxt, W / 2, refY);
+  ctx.fillStyle = '#8a8a8a';
+  ctx.font = Math.round(23 * unit) + 'px CairoUI, sans-serif';
+  ctx.fillText('النص من quran.com • التفسير الميسّر', W / 2, H * 0.958);
 }
 
 async function drawDailyImage(cv, bgId) {
@@ -681,7 +732,7 @@ async function drawDailyImage(cv, bgId) {
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
   ctx.fillStyle = accentRgb('.95');
   ctx.font = '700 ' + Math.round(34 * unit) + 'px Amiri, serif';
-  ctx.fillText('سورة ' + DAILY.name + ' — ' + (ca.to > ca.from ? ('الآيات ' + toAr(ca.from) + '–' + toAr(ca.to)) : ('الآية ' + toAr(DAILY.a))), W / 2, refY);
+  ctx.fillText(cardRef(), W / 2, refY);
   if (tlines.length) {
     ctx.fillStyle = 'rgba(240,236,224,.94)';
     ctx.font = '400 ' + tsize + 'px Amiri, serif';
@@ -755,8 +806,10 @@ async function openImgSheet() {
   if (sBox) sBox.hidden = true;
   if (sLab && sLab.tagName === 'P') sLab.hidden = true;
   if (!DAILY) { toast('لسه بيحمّل'); return; }
+  IMG_AYAHS = 1;
   $('#img-sheet').hidden = false;
   renderImgStyles();
+  renderImgAyahs();
   const wrap = $('#img-bg-wrap'); if (wrap) wrap.hidden = IMG_STYLE !== 'art';
   renderImgSwatches();
   renderImgSizes();
