@@ -3176,6 +3176,30 @@ function setBig(on) {
   redrawAll();
 }
 
+/* ---------------- حجم خط الآيات ---------------- */
+const QSIZES = [{ id: 'n', name: 'عادي', v: 1 }, { id: 'l', name: 'كبير', v: 1.2 }, { id: 'xl', name: 'أكبر', v: 1.45 }, { id: 'xxl', name: 'ضخم', v: 1.75 }];
+function qSizeId() { try { return localStorage.getItem('noor-qsize') || 'n'; } catch (e) { return 'n'; } }
+function applyQSize() {
+  const id = qSizeId();
+  document.documentElement.setAttribute('data-qsize', id);
+  const cur = QSIZES.find(q => q.id === id) || QSIZES[0];
+  $$('#qsize-seg [data-q]').forEach(b => b.classList.toggle('active', b.dataset.q === id));
+  const mb = $('#mush-qsize-btn');
+  if (mb) mb.textContent = 'حجم الخط: ' + cur.name;
+}
+function setQSize(id) {
+  try { localStorage.setItem('noor-qsize', id); } catch (e) {}
+  applyQSize();
+  const cur = QSIZES.find(q => q.id === id) || QSIZES[0];
+  toast('حجم خط الآيات: ' + cur.name);
+  try { if (typeof DAILY !== 'undefined' && DAILY && typeof drawPreview === 'function') drawPreview(); } catch (e) {}
+}
+function cycleQSize() {
+  const cur = qSizeId();
+  const i = QSIZES.findIndex(q => q.id === cur);
+  setQSize(QSIZES[(i + 1) % QSIZES.length].id);
+}
+
 /* ---------------- boot ---------------- */
 loadTheme();
 applyTheme();
@@ -3186,6 +3210,11 @@ if (__tt) __tt.onclick = () => setTheme(themeDef().mode === 'light' ? 'dark' : '
 const __bg = $('#big-toggle');
 if (__bg) __bg.onclick = (e) => { const b = e.target.closest('[data-big]'); if (b) setBig(b.dataset.big === '1'); };
 applyBig();
+applyQSize();
+const __qs = $('#qsize-seg');
+if (__qs) __qs.onclick = (e) => { const b = e.target.closest('[data-q]'); if (b) setQSize(b.dataset.q); };
+const __qb = $('#mush-qsize-btn');
+if (__qb) __qb.onclick = cycleQSize;
 const __sb = $('#mush-surah-btn');
 if (__sb) __sb.onclick = () => openPicker('surah');
 const __jb = $('#mush-juz-btn');
