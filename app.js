@@ -563,7 +563,7 @@ async function drawCleanCard(cv) {
   let size = Math.round(124 * unit), lines = [], lh = 0;
   for (; size >= Math.round(12 * unit); size -= Math.max(1, Math.round(2 * unit))) {
     ctx.font = '700 ' + size + 'px Amiri, serif';
-    lines = ayLayout(ctx, src, maxW, size, '700', 'Amiri, serif').lines.filter(l => l.some(t => t.k === 'w' && /[\u0621-\u064A]/.test(t.s)));
+    lines = ayLayout(ctx, src, maxW, size, '700', 'Amiri, serif').lines.filter(l => l.some(t => /[\u0621-\u064A]/.test(t.s)));
     lh = size * 1.85;
     if (lines.length * lh <= avail) break;
   }
@@ -576,6 +576,7 @@ async function drawCleanCard(cv) {
 
 async function drawDailyImage(cv, bgId) {
   if (IMG_STYLE === 'clean') return drawCleanCard(cv);
+  if (IMG_STYLE === 'frame') bgId = 'grad';
   const W = cv.width, H = cv.height;
   const ctx = cv.getContext('2d');
   try { await document.fonts.load('700 100px Amiri'); await document.fonts.load('400 100px Amiri'); } catch (e) {}
@@ -617,7 +618,7 @@ async function drawDailyImage(cv, bgId) {
   };
   const wrapAy = (txt, size, weight) => {
     ctx.font = weight + ' ' + size + 'px Amiri, serif';
-    return ayLayout(ctx, txt, maxW, size, weight, 'Amiri, serif').lines.filter(l => l.some(t => t.k === 'w' && /[\u0621-\u064A]/.test(t.s)));
+    return ayLayout(ctx, txt, maxW, size, weight, 'Amiri, serif').lines.filter(l => l.some(t => /[\u0621-\u064A]/.test(t.s)));
   };
   const unit = W / 1080;
   const TAF_MIN = H * 0.16;
@@ -709,13 +710,14 @@ function renderImgSwatches() {
 function renderImgStyles() {
   const box = $('#img-styles');
   if (!box) return;
-  const opts = [['clean', 'ستايل نضيف (أبيض)'], ['art', 'خلفية مصوّرة']];
+  const opts = [['clean', 'أبيض نضيف'], ['frame', 'إطار ذهبي'], ['art', 'صورة فنية']];
   box.innerHTML = opts.map(o => '<button class="seg-btn' + (IMG_STYLE === o[0] ? ' active' : '') + '" data-imgstyle="' + o[0] + '">' + o[1] + '</button>').join('');
   box.onclick = async (e) => {
     const b = e.target.closest('[data-imgstyle]'); if (!b) return;
     IMG_STYLE = b.dataset.imgstyle;
+    if (IMG_STYLE === 'frame') IMG_BG = 'grad';
     renderImgStyles();
-    const wrap = $('#img-bg-wrap'); if (wrap) wrap.hidden = IMG_STYLE === 'clean';
+    const wrap = $('#img-bg-wrap'); if (wrap) wrap.hidden = IMG_STYLE !== 'art';
     if (DAILY) await drawPreview();
   };
 }
@@ -743,7 +745,7 @@ async function openImgSheet() {
   if (!DAILY) { toast('لسه بيحمّل'); return; }
   $('#img-sheet').hidden = false;
   renderImgStyles();
-  const wrap = $('#img-bg-wrap'); if (wrap) wrap.hidden = IMG_STYLE === 'clean';
+  const wrap = $('#img-bg-wrap'); if (wrap) wrap.hidden = IMG_STYLE !== 'art';
   renderImgSwatches();
   renderImgSizes();
   renderImgAyahs();
