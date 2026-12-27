@@ -11,23 +11,49 @@ const CACHE_NAME = 'noor-data-v1';
 async function loadGz(path, label) {
   if (typeof DecompressionStream === 'undefined')
     throw new Error('متصفحك قديم — حدّث كروم علشان البيانات تفتح');
-  let res;
-  try {
-    const cache = await caches.open(CACHE_NAME);
-    res = await cache.match(path);
-    if (!res) {
-      res = await fetch(path);
-      if (!res.ok) throw new Error(String(res.status));
-      cache.put(path, res.clone()).catch(() => {});
-    }
-  } catch (e) {
-    throw new Error('تعذر تحميل ' + label + ' — اتأكد من الإنترنت وجرب تاني');
+
+  const decompress = async (buf) => {
+    const text = await new Response(
+      new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))
+    ).text();
+    return JSON.parse(text);
+  };
+
+  // 1) جرّب الكاش المحلي
+  let cache = null;
+  try { cache = await caches.open(CACHE_NAME); } catch (e) { cache = null; }
+  if (cache) {
+    try {
+      const hit = await cache.match(path);
+      if (hit) {
+        const buf = await hit.arrayBuffer();
+        if (buf.byteLength > 1000) {
+          try { return await decompress(buf); } catch (e) { await cache.delete(path); }
+        } else { await cache.delete(path); }
+      }
+    } catch (e) { /* الكاش مش متاح — نكمل من الشبكة */ }
   }
-  const buf = await res.arrayBuffer();
-  const text = await new Response(
-    new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))
-  ).text();
-  return JSON.parse(text);
+
+  // 2) الشبكة (مع تجاهل كاش المتصفح لو الملف قديم/ناقص)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let res;
+    try {
+      res = await fetch(path, { cache: attempt === 0 ? 'default' : 'reload' });
+    } catch (e) {
+      continue;
+    }
+    if (!res || !res.ok) continue;
+    const buf = await res.arrayBuffer();
+    if (!buf || buf.byteLength < 1000) continue;
+    try {
+      const data = await decompress(buf);
+      if (cache) cache.put(path, new Response(buf, { headers: { 'content-type': 'application/gzip' } })).catch(() => {});
+      return data;
+    } catch (e) {
+      if (cache) await cache.delete(path).catch(() => {});
+    }
+  }
+  throw new Error('تعذر تحميل ' + label + ' — اتأكد من الإنترنت واضغط «جرب تاني»');
 }
 
 /* ---------- Quran data: من API وقت الاستخدام (مفيش أي نص قرآني متشحون في الريبو) ---------- */
