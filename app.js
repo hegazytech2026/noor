@@ -508,6 +508,12 @@ let IMG_AYAHS = 3;
 let IMG_BG = 'grad';
 let IMG_SIZE = 'square';
 const IMG_SIZES = { square: [1080,1080], portrait: [1080,1350], story: [1080,1920] };
+function ayahNum(a) { return ' (' + toAr(a) + ') '; }
+function joinAyahs(items) {
+  const arr = items.filter(x => x && x.text);
+  if (arr.length <= 1) return arr.map(x => cleanText(x.text)).join(' ');
+  return arr.map(x => cleanText(x.text) + ayahNum(x.a)).join(' ').trim();
+}
 function cardAyahs() {
   if (!DAILY) return { text: '', from: 0, to: 0 };
   const all = DAILY.all || [];
@@ -517,8 +523,8 @@ function cardAyahs() {
   if (want <= all.length && start + want - 1 > all.length) start = all.length - want + 1;
   const n = Math.max(1, Math.min(want, all.length - start + 1));
   const parts = [];
-  for (let i = 0; i < n; i++) parts.push(cleanText(all[start - 1 + i] || ''));
-  return { text: parts.filter(Boolean).join(' '), from: start, to: start + n - 1 };
+  for (let i = 0; i < n; i++) parts.push({ a: start + i, text: all[start - 1 + i] || '' });
+  return { text: joinAyahs(parts), from: start, to: start + n - 1 };
 }
 
 async function drawCleanCard(cv) {
@@ -2028,7 +2034,7 @@ async function buildJob() {
     if (group.length) {
       const gFrom = group[0].a, gTo = group[group.length - 1].a;
       segs.push({
-        text: group.map(g => cleanText(g.text)).join(' '),
+        text: joinAyahs(group),
         top: 'سورة ' + sura.name,
         ref: 'سورة ' + sura.name + ' — ' + (gTo > gFrom ? ('الآيات ' + toAr(gFrom) + '–' + toAr(gTo)) : ('الآية ' + toAr(gFrom))),
         audio: group[0].aud,
@@ -2550,8 +2556,9 @@ async function refreshPreview() {
       if (studio.showTafsir) {
         try { const m = await getTafsirSurah(s); for (let x = a; x <= toP; x++) taf += ' ' + (m[x] || ''); } catch (e) { taf = ''; }
       }
-      let ptext = '';
-      for (let x = a; x <= toP; x++) ptext += (x > a ? ' ' : '') + cleanText(texts[x - 1]);
+      const pitems = [];
+      for (let x = a; x <= toP; x++) pitems.push({ a: x, text: texts[x - 1] });
+      const ptext = joinAyahs(pitems);
       seg = { text: ptext, tafsir: cleanText(taf), top: 'سورة ' + sura.name,
         ref: 'سورة ' + sura.name + ' — ' + (toP > a ? ('الآيات ' + toAr(a) + '–' + toAr(toP)) : ('الآية ' + toAr(a))), bg: firstBg() };
     } else if (studio.kind === 'ibtihal') {
