@@ -453,9 +453,9 @@ async function drawDailyImage(cv, bgId) {
     const dw = photo.naturalWidth * sc, dh = photo.naturalHeight * sc;
     ctx.drawImage(photo, (W - dw) / 2, (H - dh) / 2, dw, dh);
     const og = ctx.createLinearGradient(0, 0, 0, H);
-    og.addColorStop(0, 'rgba(2,8,6,.84)');
-    og.addColorStop(.5, 'rgba(2,8,6,.80)');
-    og.addColorStop(1, 'rgba(2,8,6,.90)');
+    og.addColorStop(0, 'rgba(2,8,6,.50)');
+    og.addColorStop(.5, 'rgba(2,8,6,.58)');
+    og.addColorStop(1, 'rgba(2,8,6,.66)');
     ctx.fillStyle = og; ctx.fillRect(0, 0, W, H);
   } else if (bgId === 'none') {
     ctx.fillStyle = '#08120e'; ctx.fillRect(0, 0, W, H);
@@ -513,10 +513,10 @@ async function drawDailyImage(cv, bgId) {
   const scrimBottom = (tlines.length ? (tafTop + tlines.length * tsize * 1.55) : (refY + asize * 0.6)) + H * 0.03;
   const scrimX = inset * 0.55;
   const sg = ctx.createLinearGradient(0, scrimTop, 0, scrimBottom);
-  sg.addColorStop(0, 'rgba(2,7,5,.58)');
-  sg.addColorStop(.35, 'rgba(2,7,5,.80)');
-  sg.addColorStop(.75, 'rgba(2,7,5,.84)');
-  sg.addColorStop(1, 'rgba(2,7,5,.62)');
+  sg.addColorStop(0, 'rgba(2,7,5,.40)');
+  sg.addColorStop(.30, 'rgba(2,7,5,.66)');
+  sg.addColorStop(.78, 'rgba(2,7,5,.70)');
+  sg.addColorStop(1, 'rgba(2,7,5,.44)');
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 55 * unit;
   ctx.fillStyle = sg;
