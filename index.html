@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>نور — قرآن وأحاديث وفيديوهات</title>
 <meta name="description" content="تطبيق نور: القرآن كامل بنص عثماني، التفسير الميسّر، تلاوات، الصحيحان والكتب الستة بالدرجة، واستوديو لعمل فيديوهات دينية.">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b1a17">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -29,6 +30,23 @@
       <div class="hero-mark">۞</div>
       <h1>نور</h1>
       <p>اقرأ، اسمع، واصنع فيديو ديني من آية أو حديث — كل النصوص من مصادرها.</p>
+      <p class="hijri" id="hijri-line"></p>
+    </div>
+
+    <div class="panel daily" id="daily-card">
+      <div class="daily-head">
+        <b>آية اليوم</b>
+        <span class="muted small" id="daily-date"></span>
+      </div>
+      <p class="daily-text" id="daily-text">…</p>
+      <p class="muted small" id="daily-taf">…</p>
+      <p class="daily-ref" id="daily-ref"></p>
+      <div class="row">
+        <button class="btn primary grow" id="daily-img">اعملها صورة</button>
+        <button class="btn ghost" id="daily-sound">🔊 اسمع</button>
+        <button class="btn ghost" id="daily-open">افتح السورة</button>
+      </div>
+      <p class="muted small" id="daily-note" hidden></p>
     </div>
     <div class="cards">
       <a class="card" href="#quran">
