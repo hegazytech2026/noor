@@ -431,7 +431,7 @@ function renderPrayer() {
     let left = np.t - mins; if (left < 0) left += 1440;
     const hh = Math.floor(left / 60), mm = Math.floor(left % 60), ss = Math.floor((left * 60) % 60);
     nextEl.textContent = 'الصلاة الجاية: ' + np.name + (np.tomorrow ? ' (بكرة)' : '') +
-      ' — باقي ' + arNum(hh) + ':' + pad2(mm) + ':' + pad2(ss);
+      ' — باقي ' + pad2(hh) + ':' + pad2(mm) + ':' + pad2(ss);
   }
 }
 async function loadPrayer() {
