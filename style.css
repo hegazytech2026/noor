@@ -270,3 +270,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .pr span{font-size:.95rem;font-variant-numeric:tabular-nums}
 .pr.on{border-color:var(--gold);background:rgba(217,184,98,.12);box-shadow:0 0 0 1px rgba(217,184,98,.35)}
 .pr.on b{color:var(--gold)}
+
+/* خلفيات فيديو */
+.sw .vb{position:absolute;top:3px;inset-inline-start:3px;font-size:.55rem;line-height:1;
+  background:rgba(0,0,0,.65);color:#f3e3b8;border-radius:6px;padding:3px 5px}
