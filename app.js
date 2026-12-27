@@ -265,7 +265,10 @@ async function renderQuranList() {
   input.onkeydown = e => { if (e.key === 'Enter') doSearch(); };
 }
 
-const ayahAudio = (s, a, rec) => reciterById(rec).dir + pad3(s) + pad3(a) + '.mp3';
+const ayahAudio = (s, a, rec) => {
+  const r = reciterById(rec);
+  return r.mq ? (r.dir + pad3(s) + '.mp3') : (r.dir + pad3(s) + pad3(a) + '.mp3');
+};
 
 async function downloadAudio(url, filename) {
   toast('بينزل الملف…');
@@ -619,8 +622,25 @@ const RECITERS = [
   { id: 1,  name: 'عبد الباسط عبد الصمد (مجوّد)', dir: 'https://verses.quran.com/AbdulBaset/Mujawwad/mp3/' },
   { id: 6,  name: 'محمود خليل الحصري', dir: 'https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/' },
   { id: 9,  name: 'محمد صديق المنشاوي (مرتل)', dir: 'https://verses.quran.com/Minshawi/Murattal/mp3/' },
-  { id: 12, name: 'الحصري (المعلّم)', dir: 'https://mirrors.quranicaudio.com/everyayah/Husary_Muallim_128kbps/' }
+  { id: 12, name: 'الحصري (المعلّم)', dir: 'https://mirrors.quranicaudio.com/everyayah/Husary_Muallim_128kbps/' },
+  { id: 1020, name: 'خالد الجليل', dir: 'https://cdn.mp3quran.net/audio/khalid-jalil/r1/', mq: 20 },
+  { id: 1243, name: 'عبدالله الموسى', dir: 'https://cdn.mp3quran.net/audio/abdullah-mousa/r1/', mq: 243 },
+  { id: 1254, name: 'بدر التركي', dir: 'https://cdn.mp3quran.net/audio/badr-turki/r1/', mq: 254 }
 ];
+
+const TIMINGS = new Map();
+async function getAyahTimings(mqId, surah) {
+  const key = mqId + ':' + surah;
+  if (TIMINGS.has(key)) return TIMINGS.get(key);
+  const r = await fetch('https://api.mp3quran.net/v4/recitations/' + mqId + '/surahs/' + surah + '/ayah-timings');
+  if (!r.ok) throw new Error('توقيتات القارئ مش متاحة (' + r.status + ')');
+  const j = await r.json();
+  const list = ((j.data || {}).ayahs) || [];
+  const map = {};
+  list.forEach(row => { if (row && row.length >= 3) map[row[0]] = { start: row[1] / 1000, end: row[2] / 1000 }; });
+  TIMINGS.set(key, map);
+  return map;
+}
 const reciterById = (id) => RECITERS.find(r => r.id === +id) || RECITERS[0];
 const PHOTOS = {};
 const PHOTO_DEFS = [
@@ -1261,13 +1281,22 @@ async function buildJob() {
     let tafMap = {};
     if (studio.showTafsir) { try { tafMap = await getTafsirSurah(s); } catch (e) { tafMap = {}; } }
     const segs = [];
+    const rec0 = reciterById(studio.reciter);
+    let tm = null;
+    if (rec0.mq) {
+      try { tm = await getAyahTimings(rec0.mq, s); }
+      catch (e) { toast('توقيتات ' + rec0.name + ' مش متاحة للسورة دي — رجعنا للقارئ الافتراضي'); studio.reciter = 7; tm = null; }
+    }
+    const recNow = reciterById(studio.reciter);
     for (let a = from; a <= to; a++) {
+      let aud = ayahAudio(s, a, studio.reciter);
+      if (recNow.mq && tm && tm[a]) aud = { url: recNow.dir + pad3(s) + '.mp3', start: tm[a].start, end: tm[a].end };
       segs.push({
         text: texts[a - 1],
         top: 'سورة ' + sura.name,
         ref: 'سورة ' + sura.name + ' — الآية ' + toAr(a),
-        audio: ayahAudio(s, a, studio.reciter),
-        creditLine: 'تلاوة: ' + reciterById(studio.reciter).name + ' • النص من quran.com',
+        audio: aud,
+        creditLine: 'تلاوة: ' + recNow.name + ' • النص من quran.com',
         tafsir: tafMap[a] || '',
         base: 'آية-' + sura.name + '-' + toAr(a)
       });
@@ -1393,8 +1422,9 @@ async function runStudio(record, resumeFrom) {
       if (seg.audio) {
         setStatus('بنزّل التلاوة ' + toAr(i + 1) + ' من ' + toAr(job.segs.length) + '…' +
           '<div class="progress"><i style="width:' + Math.round((i / Math.max(1, job.segs.length)) * 100) + '%"></i></div>');
-        seg.buffer = await loadAyahBuffer(ac, seg.audio);
-        seg.duration = seg.buffer.duration;
+        const isRange = typeof seg.audio === 'object';
+        seg.buffer = await loadAyahBuffer(ac, isRange ? seg.audio.url : seg.audio);
+        seg.duration = isRange ? Math.max(1, seg.audio.end - seg.audio.start) : seg.buffer.duration;
       } else {
         seg.duration = Math.min(30, Math.max(6, seg.text.length * 0.075));
       }
@@ -1449,15 +1479,16 @@ async function runStudio(record, resumeFrom) {
       const seg = job.segs[i];
       const segPages = pages.filter(p => p.seg === seg);
       const off = i === startIdx ? Math.min(startOffset, Math.max(0, seg.duration - 0.25)) : 0;
+      const segDur = seg.duration - off;
       if (seg.buffer) {
         const src = ac.createBufferSource();
         src.buffer = seg.buffer;
         if (dest) src.connect(dest);
         src.connect(ac.destination);
-        src.start(t, off);
+        const base = (typeof seg.audio === 'object' && seg.audio.start) ? seg.audio.start : 0;
+        src.start(t, base + off, Math.max(0.2, segDur));
         sources.push(src);
       }
-      const segDur = seg.duration - off;
       let acc = t;
       segPages.forEach(p => { const d = segDur / segPages.length; p.start = acc; p.end = acc + d; acc = p.end; });
       seg.start = t; seg.end = t + segDur;
