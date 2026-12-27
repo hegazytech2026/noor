@@ -563,7 +563,7 @@ async function drawCleanCard(cv) {
   let size = Math.round(124 * unit), lines = [], lh = 0;
   for (; size >= Math.round(12 * unit); size -= Math.max(1, Math.round(2 * unit))) {
     ctx.font = '700 ' + size + 'px Amiri, serif';
-    lines = wrapLines(ctx, src, maxW).filter(l => /[\u0621-\u064A]/.test(l));
+    lines = ayLayout(ctx, src, maxW, size, '700', 'Amiri, serif').lines.filter(l => l.some(t => t.k === 'w' && /[\u0621-\u064A]/.test(t.s)));
     lh = size * 1.85;
     if (lines.length * lh <= avail) break;
   }
@@ -571,7 +571,7 @@ async function drawCleanCard(cv) {
   const startY = top + (avail - blockH) / 2 + lh / 2;
   ctx.fillStyle = '#0d0d0d';
   ctx.font = '700 ' + size + 'px Amiri, serif';
-  lines.forEach((ln, i) => ctx.fillText(ln, W / 2, startY + lh * i));
+  lines.forEach((ln, i) => ayDrawLine(ctx, ln, W / 2, startY + lh * i, size, '#a8823a', '#0d0d0d', '700', 'Amiri, serif'));
 }
 
 async function drawDailyImage(cv, bgId) {
@@ -615,6 +615,10 @@ async function drawDailyImage(cv, bgId) {
     ctx.font = weight + ' ' + size + 'px Amiri, serif';
     return wrapLines(ctx, txt, maxW).filter(l => /[\u0621-\u064A]/.test(l));
   };
+  const wrapAy = (txt, size, weight) => {
+    ctx.font = weight + ' ' + size + 'px Amiri, serif';
+    return ayLayout(ctx, txt, maxW, size, weight, 'Amiri, serif').lines.filter(l => l.some(t => t.k === 'w' && /[\u0621-\u064A]/.test(t.s)));
+  };
   const unit = W / 1080;
   const TAF_MIN = H * 0.16;
   const REF_GAP = H * 0.07;
@@ -622,7 +626,7 @@ async function drawDailyImage(cv, bgId) {
   const artText = ca.text || DAILY.text;
   let asize = Math.round(104 * unit), alines = [];
   for (; asize >= Math.round(12 * unit); asize -= Math.max(1, Math.round(2 * unit))) {
-    alines = wrap(artText, asize, 700);
+    alines = wrapAy(artText, asize, 700);
     const h = alines.length * asize * 1.62;
     if (contentTop + h + REF_GAP + TAF_MIN <= contentBottom) break;
   }
@@ -665,7 +669,7 @@ async function drawDailyImage(cv, bgId) {
   ctx.fillStyle = '#f8f4e7';
   ctx.font = '700 ' + asize + 'px Amiri, serif';
   ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 14 * unit;
-  alines.forEach((ln, i) => ctx.fillText(ln, W / 2, contentTop + alh * (i + 0.5)));
+  alines.forEach((ln, i) => ayDrawLine(ctx, ln, W / 2, contentTop + alh * (i + 0.5), asize, 'rgba(217,184,98,.95)', '#f8f4e7', '700', 'Amiri, serif'));
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
   ctx.fillStyle = 'rgba(217,184,98,.95)';
   ctx.font = '700 ' + Math.round(34 * unit) + 'px Amiri, serif';
@@ -1437,10 +1441,91 @@ function wrapLines(ctx, text, maxW) {
   }
   return out;
 }
+/* ---- أرقام الآيات: شكل مزخرف صغير (دايرة ذهبية) بدل (١) ---- */
+function ayTokenize(text) {
+  const out = [];
+  const src = String(text || '');
+  const re = /\(([\u0660-\u0669]{1,3})\)/g;
+  let last = 0, m;
+  while ((m = re.exec(src))) {
+    const before = src.slice(last, m.index).trim();
+    if (before) before.split(/\s+/).forEach(w => out.push({ k: 'w', s: w }));
+    out.push({ k: 'n', s: m[1] });
+    last = m.index + m[0].length;
+  }
+  const rest = src.slice(last).trim();
+  if (rest) rest.split(/\s+/).forEach(w => out.push({ k: 'w', s: w }));
+  return out;
+}
+function ayLayout(ctx, text, maxW, size, weight, famStr) {
+  const toks = ayTokenize(text);
+  const gap = size * 0.22;
+  const space = ctx.measureText(' ').width * 1.05;
+  const prevFont = ctx.font;
+  const numFont = (weight || '700') + ' ' + Math.round(size * 0.46) + 'px ' + (famStr || 'Amiri, serif');
+  const lines = [];
+  let cur = [], curW = 0;
+  for (const tk of toks) {
+    let w;
+    if (tk.k === 'n') {
+      ctx.font = numFont;
+      const nw = ctx.measureText(tk.s).width;
+      ctx.font = prevFont;
+      tk.bw = Math.max(size * 0.68, nw + size * 0.26);
+      w = tk.bw + gap * 2;
+    } else {
+      ctx.font = prevFont;
+      w = ctx.measureText(tk.s).width;
+    }
+    const add = cur.length ? space + w : w;
+    if (!cur.length || curW + add <= maxW) { tk.w = w; cur.push(tk); curW += add; }
+    else { tk.w = w; lines.push(cur); cur = [tk]; curW = w; }
+  }
+  if (cur.length) lines.push(cur);
+  return { lines, gap, space };
+}
+function ayDrawLine(ctx, line, cx, y, size, gold, txtColor, weight, famStr) {
+  if (!line || !line.length) return;
+  const gap = size * 0.22;
+  const space = ctx.measureText(' ').width * 1.05;
+  let lineW = 0;
+  line.forEach((t, i) => { lineW += t.w + (i ? space : 0); });
+  let x = cx + lineW / 2;
+  const pA = ctx.textAlign, pD = ctx.direction, pF = ctx.fillStyle, pFont = ctx.font;
+  ctx.direction = 'rtl';
+  for (let i = 0; i < line.length; i++) {
+    const t = line[i];
+    if (t.k === 'n') {
+      const bw = t.bw || size * 0.68, r = size * 0.34;
+      const cxx = x - gap - bw / 2;
+      ctx.save();
+      ctx.beginPath();
+      if (bw > size * 0.70 && ctx.roundRect) ctx.roundRect(cxx - bw / 2, y - r, bw, r * 2, r);
+      else ctx.arc(cxx, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(217,184,98,.13)'; ctx.fill();
+      ctx.lineWidth = Math.max(1.1, size * 0.026);
+      ctx.strokeStyle = gold; ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = gold;
+      ctx.textAlign = 'center';
+      ctx.font = (weight || '700') + ' ' + Math.round(size * 0.46) + 'px ' + (famStr || 'Amiri, serif');
+      ctx.fillText(t.s, cxx, y + size * 0.015);
+      x -= t.w + space;
+    } else {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = txtColor;
+      ctx.font = (weight || '700') + ' ' + size + 'px ' + (famStr || 'Amiri, serif');
+      ctx.fillText(t.s, x, y);
+      x -= t.w + space;
+    }
+  }
+  ctx.textAlign = pA; ctx.direction = pD; ctx.fillStyle = pF; ctx.font = pFont;
+}
 function fitText(ctx, text, L, startSize, minSize) {
   for (let s = startSize; s >= minSize; s -= 4) {
     ctx.font = '700 ' + s + 'px ' + fam();
-    const lines = wrapLines(ctx, text, L.maxW);
+    const lay = ayLayout(ctx, text, L.maxW, s, '700', fam());
+    const lines = lay.lines;
     const lh = s * 1.7;
     if (lines.length * lh <= (L.textBottom - L.textTop)) return { size: s, lines, lh };
   }
@@ -1450,7 +1535,7 @@ function paginate(ctx, text, L, size) {
   ctx.font = '700 ' + size + 'px ' + fam();
   const lh = size * 1.7;
   const per = Math.max(1, Math.floor((L.textBottom - L.textTop) / lh));
-  const lines = wrapLines(ctx, text, L.maxW);
+  const lines = ayLayout(ctx, text, L.maxW, size, '700', fam()).lines;
   const pages = [];
   for (let i = 0; i < lines.length; i += per) pages.push(lines.slice(i, i + per));
   return { size, lh, pages };
@@ -1586,7 +1671,7 @@ function drawPage(ctx, W, H, page, progress, fade) {
     }
   }
   ctx.fillStyle = '#f8f4e7';
-  page.lines.forEach((ln, i) => ctx.fillText(ln, W / 2, startY + i * lh));
+  page.lines.forEach((ln, i) => ayDrawLine(ctx, ln, W / 2, startY + i * lh, size, 'rgba(217,184,98,.95)', '#f8f4e7', '700', fam()));
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
 
   if (page.seg.tafsir && studio.showTafsir && page.part === 1) {
