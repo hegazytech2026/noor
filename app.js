@@ -817,7 +817,12 @@ async function renderHome() {
   const idl = $('#img-dl'); if (idl) idl.onclick = downloadDaily;
   const ish = $('#img-share'); if (ish) ish.onclick = shareDaily;
   const ds = $('#daily-sound');
-  if (ds) ds.onclick = () => { if (DAILY) TTS.speakText(DAILY.text + '. ' + (DAILY.taf || ''), ds); };
+  if (ds) ds.onclick = () => {
+    if (!DAILY) return;
+    if (Player.state === 'playing') { Player.stop(); ds.classList.remove('on'); return; }
+    Player.play(DAILY.s, DAILY.a, 0, DAILY.a);
+    ds.classList.add('on');
+  };
   const dop = $('#daily-open');
   if (dop) dop.onclick = () => { if (DAILY) location.hash = '#surah/' + DAILY.s + '/' + DAILY.a; };
 }
@@ -901,8 +906,7 @@ async function renderSurah(n, focus) {
       '<div class="txt">' + esc(body) + '</div>' +
       '<div class="bar">' +
         '<span class="n">' + toAr(a) + '</span>' +
-        '<button class="chip" data-play="' + a + '">▶ تلاوة</button>' +
-        ttsBtn(body, 'اسمع') +
+        '<button class="chip" data-play="' + a + '">🔊 اسمع (تلاوة)</button>' +
         '<button class="chip" data-taf="' + a + '">التفسير</button>' +
         '<button class="chip" data-dl="' + a + '">تحميل</button>' +
         '<button class="chip" data-vid="' + a + '">فيديو</button>' +
