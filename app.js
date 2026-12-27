@@ -1064,7 +1064,7 @@ let fullAudio = null;
 
 /* ================= المصحف (وضع القراءة بالصفحات) ================= */
 const JUZ_PAGES = [1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582];
-const MUSHAF = { page: 1, sNum: 1, mode: 'surah', verses: [], follow: false, sel: null, marks: [] };
+const MUSHAF = { page: 1, sNum: 1, mode: 'surah', scope: 'surah', verses: [], follow: false, sel: null, marks: [] };
 
 function loadMarks() { try { MUSHAF.marks = JSON.parse(localStorage.getItem('noor-marks') || '[]'); } catch (e) { MUSHAF.marks = []; } }
 function saveMarks() { try { localStorage.setItem('noor-marks', JSON.stringify(MUSHAF.marks)); } catch (e) {} }
@@ -1210,19 +1210,84 @@ function showMarks() {
     '</div>';
 }
 
+function mushRecName() {
+  const el = $('#mush-rec-name');
+  if (el) el.textContent = reciterById(Player.reciter).name;
+}
+function setMushPlayBtn(playing) {
+  const b = $('#mush-play-btn');
+  if (b) b.textContent = playing ? '❚❚ وقف' : '▶ اسمع';
+}
+function mushScopeOf() { return MUSHAF.scope || 'surah'; }
+function markScopeUI() {
+  $$('#mush-scope [data-scope]').forEach(b => b.classList.toggle('active', b.dataset.scope === mushScopeOf()));
+}
+/* نطاق التلاوة: آية / الصفحة / السورة — من الآية المختارة لآخر نطاقها */
+function mushRange(key) {
+  const [s, a] = key.split(':').map(Number);
+  if (mushScopeOf() === 'ayah') return { from: a, to: a };
+  const nums = MUSHAF.verses
+    .filter(v => +v.verse_key.split(':')[0] === s)
+    .map(v => +v.verse_key.split(':')[1])
+    .filter(n => n >= a);
+  return { from: a, to: nums.length ? Math.max.apply(null, nums) : a };
+}
+function openRecSheet() {
+  const box = $('#rec-grid');
+  if (!box) return;
+  box.innerHTML = RECITERS.map(r =>
+    '<button class="pick-item' + (r.id === Player.reciter ? ' on' : '') + '" data-rec="' + r.id + '">' +
+    '<b>' + esc(r.name) + '</b><span class="muted small">' + (r.mq ? 'سورة كاملة' : 'آية بآية') + '</span></button>').join('');
+  $('#rec-sheet').hidden = false;
+  $$('#rec-grid [data-rec]').forEach(b => {
+    b.onclick = () => {
+      Player.reciter = +b.dataset.rec;
+      try { syncReciterSelects(); } catch (e) {}
+      mushRecName();
+      $('#rec-sheet').hidden = true;
+      toast('القارئ: ' + reciterById(Player.reciter).name);
+    };
+  });
+}
+function initMushPlay() {
+  const rb = $('#mush-rec-btn');
+  if (rb) rb.onclick = openRecSheet;
+  const rc = $('#rec-close');
+  if (rc) rc.onclick = () => { $('#rec-sheet').hidden = true; };
+  const pb = $('#mush-play-btn');
+  if (pb) pb.onclick = () => {
+    if (Player.state === 'playing') { Player.stop(); setMushPlayBtn(false); return; }
+    const k = MUSHAF.sel || (MUSHAF.verses[0] && MUSHAF.verses[0].verse_key);
+    if (!k) { toast('مفيش آيات'); return; }
+    playFromKey(k, MUSHAF.mode === 'page');
+  };
+  $$('#mush-scope [data-scope]').forEach(b => {
+    b.onclick = () => {
+      MUSHAF.scope = b.dataset.scope;
+      markScopeUI();
+      const nm = { ayah: 'آية واحدة', page: 'الصفحة', surah: 'السورة' };
+      toast('التلاوة: ' + (nm[MUSHAF.scope] || ''));
+    };
+  });
+  markScopeUI();
+  mushRecName();
+}
+
 async function playFromKey(key, follow) {
   const [s, a] = key.split(':').map(Number);
-  const vs = MUSHAF.verses.filter(v => +v.verse_key.split(':')[0] === s);
-  const last = vs[vs.length - 1];
-  const to = last ? +last.verse_key.split(':')[1] : a;
+  const r = mushRange(key);
   MUSHAF.follow = !!follow;
-  await Player.play(s, a, 0, to, () => {
-    if (MUSHAF.follow && MUSHAF.page < 604) { location.hash = '#mushaf/' + (MUSHAF.page + 1); }
+  MUSHAF.sel = key;
+  await Player.play(s, a, 0, r.to, () => {
+    setMushPlayBtn(false);
+    if (MUSHAF.follow && MUSHAF.mode === 'page' && MUSHAF.page < 604) { location.hash = '#mushaf/' + (MUSHAF.page + 1); }
   }, k => markPlaying(k));
+  setMushPlayBtn(Player.state === 'playing');
 }
 
 function initMushaf(page) {
   loadMarks();
+  try { initMushPlay(); } catch (e) {}
   MUSHAF.mode = page ? 'page' : (MUSHAF.mode || 'surah');
   markMushMode(MUSHAF.mode);
   getChapters().then(chs => {
