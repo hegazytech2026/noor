@@ -221,3 +221,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .mush-taf-text{font-size:.92rem;line-height:1.9}
 .fullsurah{display:flex;align-items:center;gap:6px;margin:4px 0 10px}
 .fullsurah .select{font-size:.8rem;padding:8px}
+
+.sizer{display:flex;align-items:center;gap:8px;margin-top:6px}
+.sizer input[type=range]{flex:1;accent-color:var(--gold)}
+.sizer .sz{flex:0 0 auto;min-width:52px;padding:8px 10px;font-weight:700}
