@@ -1463,23 +1463,33 @@ function ayLayout(ctx, text, maxW, size, weight, famStr) {
   const space = ctx.measureText(' ').width * 1.05;
   const prevFont = ctx.font;
   const numFont = (weight || '700') + ' ' + Math.round(size * 0.46) + 'px ' + (famStr || 'Amiri, serif');
-  const lines = [];
-  let cur = [], curW = 0;
-  for (const tk of toks) {
-    let w;
+  toks.forEach(tk => {
     if (tk.k === 'n') {
       ctx.font = numFont;
       const nw = ctx.measureText(tk.s).width;
       ctx.font = prevFont;
       tk.bw = Math.max(size * 0.68, nw + size * 0.26);
-      w = tk.bw + gap * 2;
+      tk.w = tk.bw + gap * 2;
     } else {
       ctx.font = prevFont;
-      w = ctx.measureText(tk.s).width;
+      tk.w = ctx.measureText(tk.s).width;
     }
-    const add = cur.length ? space + w : w;
-    if (!cur.length || curW + add <= maxW) { tk.w = w; cur.push(tk); curW += add; }
-    else { tk.w = w; lines.push(cur); cur = [tk]; curW = w; }
+  });
+  const widthOf = (arr) => arr.reduce((a, t, i) => a + t.w + (i ? space : 0), 0);
+  const lines = [];
+  let cur = [];
+  for (const tk of toks) {
+    if (!cur.length) { cur = [tk]; continue; }
+    if (widthOf(cur) + space + tk.w <= maxW) { cur.push(tk); continue; }
+    /* الرقم ميتسابش لوحده في أول سطر: بننزّل الكلمة اللي قبله معاه */
+    if (tk.k === 'n' && cur.length > 1) {
+      const moved = cur.pop();
+      lines.push(cur);
+      cur = [moved, tk];
+    } else {
+      lines.push(cur);
+      cur = [tk];
+    }
   }
   if (cur.length) lines.push(cur);
   return { lines, gap, space };
