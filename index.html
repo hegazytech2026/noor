@@ -263,8 +263,20 @@
           <button class="seg-btn active" data-font="amiri">أميري</button>
           <button class="seg-btn" data-font="naskh">نسخ</button>
         </div>
-        <label>حجم الخط <span id="fs-val" class="muted">تلقائي</span></label>
-        <input id="font-size" type="range" min="0" max="120" value="0" step="4">
+        <label>خط الآية <span id="fs-val" class="muted">تلقائي</span></label>
+        <div class="sizer">
+          <button class="btn ghost sz" data-size-step="-5" data-target="ayah">أ−</button>
+          <input id="font-size" type="range" min="50" max="200" value="100" step="5">
+          <button class="btn ghost sz" data-size-step="5" data-target="ayah">أ+</button>
+        </div>
+
+        <label>خط التفسير <span id="ts-val" class="muted">تلقائي</span></label>
+        <div class="sizer">
+          <button class="btn ghost sz" data-size-step="-5" data-target="tafsir">أ−</button>
+          <input id="tafsir-size" type="range" min="50" max="200" value="100" step="5">
+          <button class="btn ghost sz" data-size-step="5" data-target="tafsir">أ+</button>
+        </div>
+        <button class="btn ghost wide" id="size-auto">إرجاع للحجم التلقائي</button>
 
         <label>نص سفلي (اختياري)</label>
         <input id="st-footer" class="input" type="text" placeholder="مثال: قناة نفكّها تك" maxlength="40">
