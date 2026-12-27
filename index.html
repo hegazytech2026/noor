@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 
@@ -94,6 +94,10 @@
       <select id="mush-surah" class="select"></select>
       <select id="mush-juz" class="select"></select>
       <button class="btn ghost small" id="mush-marks">العلامات</button>
+    </div>
+    <div class="seg" id="mush-mode">
+      <button class="seg-btn active" data-mushmode="surah">سورة كاملة</button>
+      <button class="seg-btn" data-mushmode="page">صفحات المصحف</button>
     </div>
     <div class="mush-slider">
       <span id="mush-page-num">١</span>
@@ -348,6 +352,15 @@
       <p class="sub">كل نص هنا منقول من مصدره — مفيش أي محتوى ديني مولّد بالذكاء الاصطناعي</p>
     </div>
     <div class="panel">
+      <h3>المظهر</h3>
+      <p class="muted small">اختار ثيم التطبيق — اللون بيمشي على الأزرار والدواير والإطار في الكارت والفيديو والمصحف، والاختيار محفوظ.</p>
+      <div class="seg" id="theme-swatches">
+        <button class="seg-btn active" data-theme="dark">داكن</button>
+        <button class="seg-btn" data-theme="light">أبيض</button>
+        <button class="seg-btn" data-theme="green">أخضر</button>
+      </div>
+    </div>
+    <div class="panel">
       <h3>القرآن الكريم</h3>
       <p>النص العثماني برواية حفص عن عاصم من <b>quran.com</b> (Quran Foundation) — بيتحمّل وقت الاستخدام من الواجهة الرسمية api.quran.com، بدون أي تعديل. عدد الآيات ٦٢٣٦.</p>
       <h3>التفسير</h3>
@@ -432,6 +445,6 @@
 </div>
 
 <div id="toast" class="toast" hidden></div>
-<script src="app.js?v=36"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>
