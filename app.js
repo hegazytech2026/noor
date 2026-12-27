@@ -1353,8 +1353,8 @@ function assignBgs(segs) {
   segs.forEach((s, i) => { s.bg = rot ? pool[i % pool.length] : studio.bg; });
 }
 function firstBg() {
-  const pool = bgPool();
-  return (studio.rotate !== false && (+studio.ayahCount || 1) > 1) ? pool[0] : studio.bg;
+  // شاشة واحدة بقت لكل الآيات، فاختيار المستخدم للخلفية هو اللي يظهر
+  return studio.bg;
 }
 async function preloadJobBgs(job) {
   const ids = [];
