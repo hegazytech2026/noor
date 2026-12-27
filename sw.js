@@ -1,4 +1,4 @@
-const V = 'noor-v5';
+const V = 'noor-v6';
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'amiri-400.woff2', 'amiri-700.woff2', 'cairo-400.woff2'];
 self.addEventListener('install', e => {
@@ -14,14 +14,16 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  const isDoc = req.mode === 'navigate' || /\.(html|js|css|webmanifest)$/.test(url.pathname);
+  const isDoc = req.mode === 'navigate' || /\.(html|js|css|webmanifest|gz)$/.test(url.pathname);
   if (isDoc) {
     e.respondWith(
       fetch(req).then(res => {
-        const copy = res.clone();
-        caches.open(V).then(c => c.put(req, copy)).catch(() => {});
+        if (res && res.ok && res.status === 200) {
+          const copy = res.clone();
+          caches.open(V).then(c => c.put(req, copy)).catch(() => {});
+        }
         return res;
-      }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match('index.html')))
+      }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || (req.mode === 'navigate' ? caches.match('index.html') : hit)))
     );
     return;
   }
