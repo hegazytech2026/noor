@@ -1292,7 +1292,8 @@ const PHOTO_DEFS = [
 ];
 const BGS = [
   { id: 'none', name: 'بدون خلفية' }
-].concat(PHOTO_DEFS.map(p => ({ id: p.id, name: p.name, img: p.file, thumb: p.thumb, credit: p.credit }))).concat([
+].concat(PHOTO_DEFS.map(p => ({ id: p.id, name: p.name, img: p.file, thumb: p.thumb, credit: p.credit })))
+  .concat(VIDEO_DEFS.map(v => ({ id: v.id, name: v.name, thumb: v.thumb, vid: true, credit: v.credit }))).concat([
   { id: 'g1', name: 'أخضر ليلي', c1: '#05130e', c2: '#14402f', glow: '#2f8f6b' },
   { id: 'g2', name: 'كحلي', c1: '#060c18', c2: '#152b47', glow: '#3d6ea8' },
   { id: 'g3', name: 'ذهبي داكن', c1: '#150f04', c2: '#3a2a0e', glow: '#c9a227' },
@@ -1300,6 +1301,45 @@ const BGS = [
   { id: 'g5', name: 'بنفسجي هادي', c1: '#120b1c', c2: '#2b1c3d', glow: '#7a5aa8' },
   { id: 'g6', name: 'أسود', c1: '#000000', c2: '#1a1a1a', glow: '#8a8a8a' }
 ]);
+const VIDEO_DEFS = [
+  { id: 'v_waves', name: 'بحر وأمواج', file: 'bg/waves.mp4', thumb: 'bg/vid-waves.jpg',
+    credit: 'Ocean surface waves — Wikimedia Commons، CC0' },
+  { id: 'v_clouds', name: 'سما وسحاب', file: 'bg/clouds.mp4', thumb: 'bg/vid-clouds.jpg',
+    credit: 'Clouds and blue sky — Mixkit، رخصة Mixkit المجانية' },
+  { id: 'v_stars', name: 'نجوم', file: 'bg/stars.mp4', thumb: 'bg/vid-stars.jpg',
+    credit: 'Milky Way at night — Mixkit، رخصة Mixkit المجانية' },
+  { id: 'v_rain', name: 'مطر', file: 'bg/rain.mp4', thumb: 'bg/vid-rain.jpg',
+    credit: 'Rain drops falling on water — Mixkit، رخصة Mixkit المجانية' },
+  { id: 'v_desert', name: 'صحرا', file: 'bg/desert.mp4', thumb: 'bg/vid-desert.jpg',
+    credit: 'Dunes in the Sahara desert — Mixkit، رخصة Mixkit المجانية' },
+  { id: 'v_sunset', name: 'غروب', file: 'bg/sunset.mp4', thumb: 'bg/vid-sunset.jpg',
+    credit: 'Sunset seen from the sea — Mixkit، رخصة Mixkit المجانية' }
+];
+const VIDEOS = {};
+const videoById = (id) => VIDEO_DEFS.find(v => v.id === id);
+function loadVideo(id) {
+  if (!videoById(id)) return Promise.resolve(null);
+  const have = VIDEOS[id];
+  if (have) {
+    if (have.readyState >= 2) return Promise.resolve(have);
+    return new Promise(res => {
+      have.addEventListener('canplay', () => res(have), { once: true });
+      have.addEventListener('error', () => res(null), { once: true });
+    });
+  }
+  const def = videoById(id);
+  return new Promise(res => {
+    const v = document.createElement('video');
+    v.muted = true; v.loop = true; v.playsInline = true;
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+    v.preload = 'auto';
+    v.src = def.file;
+    VIDEOS[id] = v;
+    v.addEventListener('canplay', () => res(v), { once: true });
+    v.addEventListener('error', () => res(null), { once: true });
+    v.load();
+  });
+}
 function loadPhoto(id) {
   if (PHOTOS[id]) return Promise.resolve(PHOTOS[id]);
   const def = PHOTO_DEFS.find(p => p.id === id);
@@ -1323,12 +1363,14 @@ function firstBg() {
 }
 async function preloadJobBgs(job) {
   const ids = [];
-  job.segs.forEach(s => { if (s.bg && s.bg !== 'none' && !PHOTOS[s.bg]) ids.push(s.bg); });
+  job.segs.forEach(s => { if (s.bg && s.bg !== 'none' && !PHOTOS[s.bg] && !videoById(s.bg)) ids.push(s.bg); });
   await Promise.all([...new Set(ids)].map(loadPhoto));
+  const vids = [...new Set(job.segs.map(s => s.bg).filter(id => videoById(id)))];
+  await Promise.all(vids.map(async id => { const v = await loadVideo(id); if (v) { try { await v.play(); } catch (e) {} } }));
 }
 
 let studio = {
-  kind: 'ayah', size: 'v', reciter: 7, bg: 'p1', img: null, rotate: true,
+  kind: 'ayah', size: 'v', reciter: 9, bg: 'p1', img: null, rotate: true,
   font: 'amiri', fontSize: 0, ayahScale: 100, tafsirScale: 100, footer: '', showTafsir: true, ayahCount: 3,
   ayah: { surah: 1, from: 1, to: 1 }, hadith: { key: 'bukhari', num: 1 }, dua: { id: 'd1' }
 };
@@ -1401,6 +1443,18 @@ function drawBg(ctx, W, H, bgId) {
     const ng = ctx.createRadialGradient(W / 2, H * 0.32, 0, W / 2, H * 0.32, Math.max(W, H) * 0.75);
     ng.addColorStop(0, 'rgba(47,143,107,.16)'); ng.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = ng; ctx.fillRect(0, 0, W, H);
+    return;
+  }
+  const vd = VIDEOS[id];
+  if (vd && vd.readyState >= 2) {
+    const vw = vd.videoWidth || 1280, vh = vd.videoHeight || 720;
+    const s2 = Math.max(W / vw, H / vh);
+    ctx.drawImage(vd, (W - vw * s2) / 2, (H - vh * s2) / 2, vw * s2, vh * s2);
+    const vg = ctx.createLinearGradient(0, 0, 0, H);
+    vg.addColorStop(0, 'rgba(0,0,0,.66)');
+    vg.addColorStop(.45, 'rgba(0,0,0,.48)');
+    vg.addColorStop(1, 'rgba(0,0,0,.74)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
     return;
   }
   const ph = PHOTOS[id];
@@ -1606,7 +1660,7 @@ async function loadAyahBuffer(ac, url) {
 /* مشغّل متواصل (gapless) لسورة كاملة من آية معينة */
 const Player = {
   ac: null, surah: 1, state: 'idle', sources: [], timeline: [], timer: null, pos: null,
-  reciter: 7,
+  reciter: 9,
   async init() { if (!this.ac) this.ac = await ensureAudio(); return this.ac; },
   clearSources() {
     this.sources.forEach(s => { try { s.stop(); } catch (e) {} });
@@ -2276,7 +2330,8 @@ function initStudio() {
   swWrap.innerHTML = BGS.map(b => {
     const on = studio.bg === b.id ? ' on' : '';
     if (b.thumb) return '<button class="sw ph' + on + '" data-bg="' + b.id + '" title="' + b.name + '">' +
-      '<img src="' + b.thumb + '" alt="' + b.name + '" loading="lazy"><i>' + b.name + '</i></button>';
+      '<img src="' + b.thumb + '" alt="' + b.name + '" loading="lazy">' +
+      (b.vid ? '<span class="vb">▶</span>' : '') + '<i>' + b.name + '</i></button>';
     if (b.id === 'none') return '<button class="sw none' + on + '" data-bg="none" title="بدون خلفية">⊘<i>بدون</i></button>';
     return '<button class="sw' + on + '" data-bg="' + b.id + '" title="' + b.name + '" style="background:linear-gradient(135deg,' +
       b.c1 + ',' + b.c2 + ')"><i>' + b.name + '</i></button>';
@@ -2287,6 +2342,10 @@ function initStudio() {
     $$('#bg-swatches .sw').forEach(x => x.classList.toggle('on', x === b));
     $('#bg-clear').hidden = true;
     if (PHOTO_DEFS.some(p => p.id === studio.bg)) await loadPhoto(studio.bg);
+    if (videoById(studio.bg)) {
+      const v = await loadVideo(studio.bg);
+      if (v) { try { v.currentTime = 0; await v.play(); } catch (e) {} }
+    }
     saveStudio(); refreshPreview();
   };
   $('#bg-upload').onclick = () => $('#bg-file').click();
