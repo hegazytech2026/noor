@@ -281,3 +281,16 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .step-btn{width:40px;height:40px;flex:0 0 auto;border-radius:10px;border:1px solid var(--line);
   background:var(--surface2);color:var(--fg);font-size:1.15rem;line-height:1;cursor:pointer;font-family:inherit}
 .step-btn:active{background:rgba(217,184,98,.18);border-color:var(--gold)}
+
+/* تنسيق موحّد للرئيسية */
+#view-home .panel{margin:12px 0;padding:14px;border-radius:var(--radius)}
+#view-home .cards{margin:12px 0;gap:10px}
+#view-home .card{min-height:86px;align-content:center}
+#daily-card .row{margin-top:12px;flex-wrap:nowrap;gap:8px}
+#daily-card .row .btn{flex:1 1 0;min-width:0;height:44px;padding:0 6px;font-size:.8rem;white-space:nowrap}
+.daily-text{overflow-wrap:anywhere}
+.city-sel{max-width:48%}
+.prayer-grid{gap:10px}
+.pr{padding:10px 6px;min-height:64px;justify-content:center}
+#prayer-next{margin:10px 0 0}
+#prayer-card .panel-head{margin-bottom:8px}
