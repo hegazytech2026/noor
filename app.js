@@ -497,6 +497,7 @@ async function renderDaily() {
     $('#daily-text').textContent = DAILY.text;
     $('#daily-taf').textContent = DAILY.taf || 'التفسير مش متاح دلوقتي — افتح السورة تشوفه.';
     $('#daily-ref').textContent = 'سورة ' + sura.name + ' — الآية ' + toAr(a);
+    const dn = $('#daily-num'); if (dn) dn.textContent = toAr(a);
     $('#daily-date').textContent = gregToday();
   } catch (e) {
     $('#daily-text').textContent = 'تعذر تحميل آية اليوم — اتأكد من الإنترنت';
