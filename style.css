@@ -414,3 +414,9 @@ html[data-theme="light"] .player-bar{background:rgba(255,253,246,.99)}
 html[data-theme="light"] .appbar{box-shadow:0 1px 0 var(--line)}
 html[data-theme="light"] .hero h1{color:var(--gold-2)}
 html[data-theme="light"] .note{color:#5b5443}
+
+/* نص المصحف والكارت في الثيم الفاتح */
+html[data-theme="light"] .mushaf,html[data-theme="light"] .mush-text,
+html[data-theme="light"] .daily-mush-text,html[data-theme="light"] .mush-ayah{color:#141209}
+html[data-theme="light"] .mush-ayah.on{background:rgba(var(--gold-rgb),.22)}
+html[data-theme="light"] .daily-text{color:#141209}
