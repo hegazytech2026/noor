@@ -591,7 +591,7 @@ const PHOTO_DEFS = [
     credit: 'Bibi-Khanym Mosque interior, Samarkand — Petar Milošević، رخصة CC BY-SA 4.0، Wikimedia Commons' },
   { id: 'p3', name: 'محراب وزخرفة', file: 'bg/bg-p3.jpg', thumb: 'bg/bg-p3.jpg',
     credit: 'Détails du Mihrab — IssamBarhoumi، رخصة CC BY-SA 4.0، Wikimedia Commons' },
-  { id: 'p6', name: 'سقف مسجد', file: 'bg/bg-p6.jpg', thumb: 'bg/bg-p6.jpg',
+  { id: 'p6', name: 'سقف مسجد', file: 'bg/mosque-ceiling.jpg', thumb: 'bg/mosque-ceiling.jpg',
     credit: 'Blue Mosque ceiling tiles — Bjørn Christian Tørrissen، رخصة CC BY-SA 3.0، Wikimedia Commons' },
   { id: 'p8', name: 'أقواس مزركشة', file: 'bg/bg-p8.jpg', thumb: 'bg/bg-p8.jpg',
     credit: 'Dargah Hazratbal Shrine, Srinagar — Tethwann---، رخصة CC BY-SA 4.0، Wikimedia Commons' },
