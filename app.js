@@ -151,6 +151,18 @@ const BOOKS = [
 ];
 const bookMeta = k => BOOKS.find(b => b.key === k);
 
+/* كاش الكتب + محمّل الأحاديث (كان ناقص — ده اللي كان بيخلي تاب الأحاديث فاضي) */
+const bookCache = {};
+async function getBook(key) {
+  if (bookCache[key]) return bookCache[key];
+  const meta = bookMeta(key) || BOOKS[0];
+  const data = await loadGz('hadith-' + meta.key + '.json.gz', meta.name);
+  if (!data || !Array.isArray(data.items) || !data.items.length)
+    throw new Error('ملف ' + meta.name + ' مش فيه أحاديث');
+  bookCache[key] = data;
+  return data;
+}
+
 /* ---------------- text helpers ---------------- */
 function normAr(s) {
   return (s || '')
@@ -548,7 +560,19 @@ function renderBooks() {
 let bookState = { key: null, page: 1, q: '', chapter: 0 };
 
 async function renderBook(key) {
-  const b = await getBook(key);
+  let b;
+  try {
+    b = await getBook(key);
+  } catch (e) {
+    $('#book-title').textContent = 'الأحاديث';
+    $('#book-sub').textContent = '';
+    $('#hadith-list').innerHTML = '<div class="note">تعذر تحميل الأحاديث — ' + esc(e.message || '') +
+      '<br><button class="btn ghost" id="hadith-retry" style="margin-top:8px">جرب تاني</button></div>';
+    const rb = document.querySelector('#hadith-retry');
+    if (rb) rb.onclick = () => { delete bookCache[key]; renderBook(key); };
+    toast(e.message || 'تعذر تحميل الأحاديث', 4000);
+    return;
+  }
   bookState = { key, page: 1, q: '', chapter: 0 };
   $('#book-title').textContent = b.name;
   $('#book-sub').textContent = b.author + ' • ' + toAr(b.items.length) + ' حديث متاح';
