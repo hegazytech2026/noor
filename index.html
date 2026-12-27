@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 
@@ -106,6 +106,15 @@
     <div class="seg" id="mush-mode">
       <button class="seg-btn active" data-mushmode="surah">سورة كاملة</button>
       <button class="seg-btn" data-mushmode="page">صفحات المصحف</button>
+    </div>
+    <div class="mush-play">
+      <button class="btn big-btn grow" id="mush-rec-btn"><span class="muted small">القارئ:</span> <b id="mush-rec-name">—</b> <span class="muted">▾</span></button>
+      <button class="btn primary big-btn" id="mush-play-btn">▶ اسمع</button>
+    </div>
+    <div class="seg" id="mush-scope">
+      <button class="seg-btn" data-scope="ayah">آية واحدة</button>
+      <button class="seg-btn" data-scope="page">الصفحة</button>
+      <button class="seg-btn active" data-scope="surah">السورة</button>
     </div>
     <div class="mush-slider">
       <span id="mush-page-num">١</span>
@@ -474,6 +483,13 @@
   <a href="#more" data-tab="more"><span>☰</span>المزيد</a>
 </nav>
 
+<div class="sheet" id="rec-sheet" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head"><b>اختار القارئ</b><button class="btn ghost small" id="rec-close">✕</button></div>
+    <div class="pick-grid" id="rec-grid"></div>
+  </div>
+</div>
+
 <div class="sheet" id="pick-sheet" hidden>
   <div class="sheet-card">
     <div class="sheet-head"><b id="pick-title">اختار السورة</b><button class="btn ghost small" id="pick-close">✕</button></div>
@@ -510,6 +526,6 @@
 </div>
 
 <div id="toast" class="toast" hidden></div>
-<script src="app.js?v=41"></script>
+<script src="app.js?v=42"></script>
 </body>
 </html>
