@@ -488,6 +488,7 @@ async function renderDaily() {
     const hj = hijriToday(), gr = gregToday();
     hl.textContent = hj ? (gr + ' • ' + hj) : gr;
     const db = $('#date-big'), ds = $('#date-sub');
+    if (hl) hl.style.display = 'none';
     if (db) db.textContent = hj || gr || '';
     if (ds) ds.textContent = hj ? gr : '';
   }
