@@ -421,7 +421,7 @@ async function drawCleanCard(cv) {
   const avail = bottom - top;
   const src = cardAyahs().text || DAILY.text;
   let size = Math.round(124 * unit), lines = [], lh = 0;
-  for (; size >= Math.round(26 * unit); size -= Math.max(1, Math.round(2 * unit))) {
+  for (; size >= Math.round(12 * unit); size -= Math.max(1, Math.round(2 * unit))) {
     ctx.font = '700 ' + size + 'px Amiri, serif';
     lines = wrapLines(ctx, src, maxW).filter(l => /[\u0621-\u064A]/.test(l));
     lh = size * 1.85;
@@ -481,7 +481,7 @@ async function drawDailyImage(cv, bgId) {
   const ca = cardAyahs();
   const artText = ca.text || DAILY.text;
   let asize = Math.round(86 * unit), alines = [];
-  for (; asize >= Math.round(22 * unit); asize -= Math.max(1, Math.round(2 * unit))) {
+  for (; asize >= Math.round(12 * unit); asize -= Math.max(1, Math.round(2 * unit))) {
     alines = wrap(artText, asize, 700);
     const h = alines.length * asize * 1.62;
     if (contentTop + h + REF_GAP + TAF_MIN <= contentBottom) break;
@@ -493,7 +493,7 @@ async function drawDailyImage(cv, bgId) {
   const tafAvail = contentBottom - tafTop;
   let tsize = Math.round(34 * unit), tlines = [];
   if (DAILY.taf && tafAvail > 40 * unit) {
-    for (; tsize >= Math.round(17 * unit); tsize -= Math.max(1, Math.round(2 * unit))) {
+    for (; tsize >= Math.round(13 * unit); tsize -= Math.max(1, Math.round(2 * unit))) {
       tlines = wrap(DAILY.taf, tsize, 400);
       if (tlines.length * tsize * 1.55 <= tafAvail) break;
     }
@@ -560,15 +560,21 @@ function renderImgStyles() {
   };
 }
 
+function maxAyahs() {
+  const all = (DAILY && DAILY.all) || [];
+  return Math.max(1, all.length - (DAILY ? DAILY.a : 1) + 1);
+}
 function renderImgAyahs() {
-  const box = $('#img-ayahs');
-  if (!box) return;
-  const opts = [['1', '١ آية'], ['2', '٢ آيات'], ['3', '٣ آيات']];
-  box.innerHTML = opts.map(o => '<button class="seg-btn' + (IMG_AYAHS === +o[0] ? ' active' : '') + '" data-imgayahs="' + o[0] + '">' + o[1] + '</button>').join('');
-  box.onclick = async (e) => {
-    const b = e.target.closest('[data-imgayahs]'); if (!b) return;
-    IMG_AYAHS = +b.dataset.imgayahs;
-    renderImgAyahs();
+  const inp = $('#img-ayahcount');
+  if (!inp) return;
+  inp.max = maxAyahs();
+  inp.value = IMG_AYAHS;
+  inp.oninput = async () => {
+    let v = parseInt(inp.value, 10);
+    if (!isFinite(v) || v < 1) v = 1;
+    const mx = maxAyahs();
+    if (v > mx) { v = mx; inp.value = mx; }
+    IMG_AYAHS = v;
     if (DAILY) await drawPreview();
   };
 }
