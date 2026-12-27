@@ -343,7 +343,7 @@ async function renderDaily() {
   const hl = $('#hijri-line');
   if (hl) {
     const hj = hijriToday(), gr = gregToday();
-    hl.textContent = hj ? (gr + ' • ' + hj + ' هـ') : gr;
+    hl.textContent = hj ? (gr + ' • ' + hj) : gr;
   }
   const idx = dayIndex() % DAILY_LIST.length;
   const s = DAILY_LIST[idx][0], a = DAILY_LIST[idx][1];
