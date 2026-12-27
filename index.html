@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 
@@ -43,7 +43,7 @@
       <p class="daily-ref" id="daily-ref"></p>
       <div class="row">
         <button class="btn primary grow" id="daily-img">اعملها صورة</button>
-        <button class="btn ghost" id="daily-sound">🔊 اسمع</button>
+        <button class="btn ghost" id="daily-sound">🔊 ترتيل</button>
         <button class="btn ghost" id="daily-open">افتح السورة</button>
       </div>
       <p class="muted small" id="daily-note" hidden></p>
@@ -249,8 +249,12 @@
           <select id="st-surah" class="select"></select>
           <div class="row">
             <div class="grow"><label>من آية</label><input id="st-ayah-from" type="number" min="1" value="1" class="input"></div>
-            <div class="grow"><label>عدد الآيات (مفتوح)</label>
-              <input id="st-ayah-count" type="number" min="1" max="300" value="3" class="input" inputmode="numeric">
+            <div class="grow"><label>عدد الآيات في الشاشة (مفتوح)</label>
+              <div class="stepper">
+                <button class="step-btn" id="st-ayah-plus" type="button" aria-label="زود">+</button>
+                <input id="st-ayah-count" type="number" min="1" max="300" value="3" class="input" inputmode="numeric">
+                <button class="step-btn" id="st-ayah-minus" type="button" aria-label="قلل">−</button>
+              </div>
             </div>
           </div>
           <button class="btn ghost wide" id="st-ayah-all">السورة كلها من الآية دي</button>
@@ -429,6 +433,6 @@
 </div>
 
 <div id="toast" class="toast" hidden></div>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
