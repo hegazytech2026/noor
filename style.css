@@ -306,3 +306,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .daily-mush-text .mush-num{vertical-align:middle}
 .daily-taf{font-size:.85rem;line-height:1.95;color:#dfe9e2;margin:0;padding-top:10px;border-top:1px solid rgba(217,184,98,.22)}
 .mush-foot{text-align:center;color:var(--gold);font-size:.78rem;margin:8px 0 0}
+
+/* زرار الدرس الصوتي في صفحة الحديث */
+.lesson{margin-top:10px}
+.lesson .btn{width:100%;justify-content:center}
+.lesson p{text-align:center;margin:6px 0 0}
