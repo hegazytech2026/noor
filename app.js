@@ -1290,17 +1290,6 @@ const PHOTO_DEFS = [
   { id: 'pq', name: 'صفحة مصحف', file: 'bg/bg-pq.jpg', thumb: 'bg/bg-pq.jpg',
     credit: 'A Manuscript of Five Sections of a Qur\'an — The Metropolitan Museum of Art، ملكية عامة CC0' }
 ];
-const BGS = [
-  { id: 'none', name: 'بدون خلفية' }
-].concat(PHOTO_DEFS.map(p => ({ id: p.id, name: p.name, img: p.file, thumb: p.thumb, credit: p.credit })))
-  .concat(VIDEO_DEFS.map(v => ({ id: v.id, name: v.name, thumb: v.thumb, vid: true, credit: v.credit }))).concat([
-  { id: 'g1', name: 'أخضر ليلي', c1: '#05130e', c2: '#14402f', glow: '#2f8f6b' },
-  { id: 'g2', name: 'كحلي', c1: '#060c18', c2: '#152b47', glow: '#3d6ea8' },
-  { id: 'g3', name: 'ذهبي داكن', c1: '#150f04', c2: '#3a2a0e', glow: '#c9a227' },
-  { id: 'g4', name: 'أخضر زيتي', c1: '#0b1410', c2: '#1e3527', glow: '#5d8a63' },
-  { id: 'g5', name: 'بنفسجي هادي', c1: '#120b1c', c2: '#2b1c3d', glow: '#7a5aa8' },
-  { id: 'g6', name: 'أسود', c1: '#000000', c2: '#1a1a1a', glow: '#8a8a8a' }
-]);
 const VIDEO_DEFS = [
   { id: 'v_waves', name: 'بحر وأمواج', file: 'bg/waves.mp4', thumb: 'bg/vid-waves.jpg',
     credit: 'Ocean surface waves — Wikimedia Commons، CC0' },
@@ -1340,6 +1329,17 @@ function loadVideo(id) {
     v.load();
   });
 }
+const BGS = [
+  { id: 'none', name: 'بدون خلفية' }
+].concat(PHOTO_DEFS.map(p => ({ id: p.id, name: p.name, img: p.file, thumb: p.thumb, credit: p.credit })))
+  .concat(VIDEO_DEFS.map(v => ({ id: v.id, name: v.name, thumb: v.thumb, vid: true, credit: v.credit }))).concat([
+  { id: 'g1', name: 'أخضر ليلي', c1: '#05130e', c2: '#14402f', glow: '#2f8f6b' },
+  { id: 'g2', name: 'كحلي', c1: '#060c18', c2: '#152b47', glow: '#3d6ea8' },
+  { id: 'g3', name: 'ذهبي داكن', c1: '#150f04', c2: '#3a2a0e', glow: '#c9a227' },
+  { id: 'g4', name: 'أخضر زيتي', c1: '#0b1410', c2: '#1e3527', glow: '#5d8a63' },
+  { id: 'g5', name: 'بنفسجي هادي', c1: '#120b1c', c2: '#2b1c3d', glow: '#7a5aa8' },
+  { id: 'g6', name: 'أسود', c1: '#000000', c2: '#1a1a1a', glow: '#8a8a8a' }
+]);
 function loadPhoto(id) {
   if (PHOTOS[id]) return Promise.resolve(PHOTOS[id]);
   const def = PHOTO_DEFS.find(p => p.id === id);
