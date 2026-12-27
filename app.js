@@ -1460,7 +1460,7 @@ function ayTokenize(text) {
 function ayLayout(ctx, text, maxW, size, weight, famStr) {
   const toks = ayTokenize(text);
   const gap = size * 0.22;
-  const space = ctx.measureText(' ').width * 1.05;
+  const space = ctx.measureText(' ').width;
   const prevFont = ctx.font;
   const numFont = (weight || '700') + ' ' + Math.round(size * 0.46) + 'px ' + (famStr || 'Amiri, serif');
   toks.forEach(tk => {
@@ -1475,7 +1475,7 @@ function ayLayout(ctx, text, maxW, size, weight, famStr) {
       tk.w = ctx.measureText(tk.s).width;
     }
   });
-  const widthOf = (arr) => arr.reduce((a, t, i) => a + t.w + (i ? space : 0), 0);
+  const widthOf = arr => arr.reduce((a, t, i) => a + t.w + (i ? space : 0), 0);
   const lines = [];
   let cur = [];
   for (const tk of toks) {
@@ -1492,17 +1492,35 @@ function ayLayout(ctx, text, maxW, size, weight, famStr) {
     }
   }
   if (cur.length) lines.push(cur);
-  return { lines, gap, space };
+  /* كل سطر: الكلام المتواصل يتّرسم مرة واحدة (عشان ترتيب الحروف يطلع مظبوط)، والرقم لوحده */
+  const out = lines.map(l => {
+    const parts = [];
+    let buf = [];
+    const flush = () => {
+      if (!buf.length) return;
+      const str = buf.join(' ');
+      parts.push({ k: 's', s: str, w: ctx.measureText(str).width });
+      buf = [];
+    };
+    l.forEach(tk => {
+      if (tk.k === 'n') { flush(); parts.push({ k: 'n', s: tk.s, bw: tk.bw, w: tk.w }); }
+      else buf.push(tk.s);
+    });
+    flush();
+    return parts;
+  });
+  return { lines: out, gap, space };
 }
 function ayDrawLine(ctx, line, cx, y, size, gold, txtColor, weight, famStr) {
   if (!line || !line.length) return;
   const gap = size * 0.22;
-  const space = ctx.measureText(' ').width * 1.05;
+  const space = ctx.measureText(' ').width;
   let lineW = 0;
   line.forEach((t, i) => { lineW += t.w + (i ? space : 0); });
   let x = cx + lineW / 2;
   const pA = ctx.textAlign, pD = ctx.direction, pF = ctx.fillStyle, pFont = ctx.font;
   ctx.direction = 'rtl';
+  ctx.textAlign = 'right';
   for (let i = 0; i < line.length; i++) {
     const t = line[i];
     if (t.k === 'n') {
@@ -1520,9 +1538,9 @@ function ayDrawLine(ctx, line, cx, y, size, gold, txtColor, weight, famStr) {
       ctx.textAlign = 'center';
       ctx.font = (weight || '700') + ' ' + Math.round(size * 0.46) + 'px ' + (famStr || 'Amiri, serif');
       ctx.fillText(t.s, cxx, y + size * 0.015);
+      ctx.textAlign = 'right';
       x -= t.w + space;
     } else {
-      ctx.textAlign = 'right';
       ctx.fillStyle = txtColor;
       ctx.font = (weight || '700') + ' ' + size + 'px ' + (famStr || 'Amiri, serif');
       ctx.fillText(t.s, x, y);
@@ -1691,14 +1709,16 @@ function drawPage(ctx, W, H, page, progress, fade) {
     ctx.shadowColor = 'rgba(0,0,0,.75)';
     ctx.shadowBlur = ts * 0.35;
     const tLines = wrapLines(ctx, cleanText(page.seg.tafsir), L.maxW);
-    let take = tLines.slice(0, 3);
-    if (tLines.length > 3) {
-      let last = take[2];
-      while (last.length > 2 && ctx.measureText(last + '…').width > L.maxW) last = last.slice(0, -1);
-      take[2] = last.replace(/\s+\S*$/, '') + '…';
-    }
     const endY = startY + (page.lines.length - 1) * lh;
-    take.forEach((ln, i) => ctx.fillText(ln, W / 2, endY + lh * 0.62 + i * ts * 1.55));
+    const tafStart = endY + lh * 0.62;
+    const room = Math.max(0, Math.floor((L.refY - ts * 0.9 - tafStart) / (ts * 1.55)));
+    let take = tLines.slice(0, Math.min(3, room));
+    if (tLines.length > take.length && take.length) {
+      let last = take[take.length - 1];
+      while (last.length > 2 && ctx.measureText(last + '…').width > L.maxW) last = last.slice(0, -1);
+      take[take.length - 1] = last.replace(/\s+\S*$/, '') + '…';
+    }
+    take.forEach((ln, i) => ctx.fillText(ln, W / 2, tafStart + i * ts * 1.55));
     ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
   }
   const refSize = Math.round(W * 0.032);
