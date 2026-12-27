@@ -361,67 +361,174 @@ async function renderDaily() {
     $('#daily-text').textContent = 'تعذر تحميل آية اليوم — اتأكد من الإنترنت';
   }
 }
-async function dailyImage() {
-  if (!DAILY) { toast('لسه بيحمّل'); return; }
-  const W = 1080, H = 1350;
-  const cv = document.createElement('canvas');
-  cv.width = W; cv.height = H;
+let IMG_BG = 'grad';
+let IMG_SIZE = 'portrait';
+const IMG_SIZES = { square: [1080,1080], portrait: [1080,1350], story: [1080,1920] };
+async function drawDailyImage(cv, bgId) {
+  const W = cv.width, H = cv.height;
   const ctx = cv.getContext('2d');
-  try { await document.fonts.load('700 100px Amiri'); await document.fonts.load('400 100px CairoUI'); } catch (e) {}
-  const g = ctx.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, '#05130e'); g.addColorStop(1, '#14402f');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const rg = ctx.createRadialGradient(W / 2, H * 0.3, 0, W / 2, H * 0.3, W * 0.9);
-  rg.addColorStop(0, 'rgba(47,143,107,.28)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  try { await document.fonts.load('700 100px Amiri'); await document.fonts.load('400 100px Amiri'); } catch (e) {}
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  let photo = null;
+  if (bgId && bgId !== 'grad' && bgId !== 'none') photo = await loadPhoto(bgId);
+  if (photo && photo.naturalWidth) {
+    const sc = Math.max(W / photo.naturalWidth, H / photo.naturalHeight);
+    const dw = photo.naturalWidth * sc, dh = photo.naturalHeight * sc;
+    ctx.drawImage(photo, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    const og = ctx.createLinearGradient(0, 0, 0, H);
+    og.addColorStop(0, 'rgba(2,8,6,.80)');
+    og.addColorStop(.5, 'rgba(2,8,6,.72)');
+    og.addColorStop(1, 'rgba(2,8,6,.86)');
+    ctx.fillStyle = og; ctx.fillRect(0, 0, W, H);
+  } else if (bgId === 'none') {
+    ctx.fillStyle = '#08120e'; ctx.fillRect(0, 0, W, H);
+  } else {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#05130e'); g.addColorStop(1, '#14402f');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const rg = ctx.createRadialGradient(W / 2, H * 0.3, 0, W / 2, H * 0.3, W * 0.9);
+    rg.addColorStop(0, 'rgba(47,143,107,.28)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
   const inset = W * 0.045;
-  ctx.strokeStyle = 'rgba(217,184,98,.5)'; ctx.lineWidth = 3;
-  if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(inset, inset, W - inset * 2, H - inset * 2, 28); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(217,184,98,.55)'; ctx.lineWidth = Math.max(2, W * 0.0028);
+  if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(inset, inset, W - inset * 2, H - inset * 2, W * 0.026); ctx.stroke(); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
+  const maxW = W - inset * 2 - W * 0.075;
+  const headerY = H * 0.078;
+  const creditY = H - H * 0.053;
+  const contentTop = H * 0.14;
+  const contentBottom = creditY - H * 0.05;
+  const wrap = (txt, size, weight) => {
+    ctx.font = weight + ' ' + size + 'px Amiri, serif';
+    return wrapLines(ctx, txt, maxW).filter(l => /[\u0621-\u064A]/.test(l));
+  };
+  const unit = W / 1080;
+  const TAF_MIN = H * 0.14;
+  const REF_GAP = H * 0.08;
+  let asize = Math.round(86 * unit), alines = [];
+  for (; asize >= Math.round(28 * unit); asize -= Math.max(1, Math.round(2 * unit))) {
+    alines = wrap(DAILY.text, asize, 700);
+    const h = alines.length * asize * 1.62;
+    if (contentTop + h + REF_GAP + TAF_MIN <= contentBottom) break;
+  }
+  const alh = asize * 1.62;
+  const ah = alines.length * alh;
+  const refY = contentTop + ah + REF_GAP * 0.52;
+  const tafTop = contentTop + ah + REF_GAP + H * 0.012;
+  const tafAvail = contentBottom - tafTop;
+  let tsize = Math.round(34 * unit), tlines = [];
+  if (DAILY.taf && tafAvail > 40 * unit) {
+    for (; tsize >= Math.round(17 * unit); tsize -= Math.max(1, Math.round(2 * unit))) {
+      tlines = wrap(DAILY.taf, tsize, 400);
+      if (tlines.length * tsize * 1.55 <= tafAvail) break;
+    }
+    const maxLines = Math.max(1, Math.floor(tafAvail / (tsize * 1.55)));
+    if (tlines.length > maxLines) {
+      tlines = tlines.slice(0, maxLines);
+      tlines[maxLines - 1] = tlines[maxLines - 1].replace(/\s+\S*$/, '') + '…';
+    }
+  }
   ctx.fillStyle = 'rgba(217,184,98,.95)';
-  ctx.font = '700 34px Amiri, serif';
-  ctx.fillText('نور • آية اليوم', W / 2, 90);
-  let size = 76;
-  const maxW = W - inset * 2 - 60;
-  const fit = (txt, sz) => { ctx.font = '700 ' + sz + 'px Amiri, serif'; return wrapLines(ctx, txt, maxW); };
-  let lines = fit(DAILY.text, size);
-  while (lines.length > 7 && size > 34) { size -= 4; lines = fit(DAILY.text, size); }
-  const lh = size * 1.75;
-  const y = 260 + (lines.length - 1) * lh / 2;
+  ctx.font = '700 ' + Math.round(34 * unit) + 'px Amiri, serif';
+  ctx.fillText('نور • آية اليوم', W / 2, headerY);
   ctx.fillStyle = '#f8f4e7';
-  ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12;
-  lines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + i * lh));
+  ctx.font = '700 ' + asize + 'px Amiri, serif';
+  ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 14 * unit;
+  alines.forEach((ln, i) => ctx.fillText(ln, W / 2, contentTop + alh * (i + 0.5)));
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
-  const ry = y + (lines.length - 1) * lh / 2 + size * 1.1;
   ctx.fillStyle = 'rgba(217,184,98,.95)';
-  ctx.font = '700 34px Amiri, serif';
-  ctx.fillText('سورة ' + DAILY.name + ' — الآية ' + toAr(DAILY.a), W / 2, ry);
-  if (DAILY.taf) {
-    let ts = 34;
-    const tf = (sz) => { ctx.font = '400 ' + sz + 'px Amiri, serif'; return wrapLines(ctx, DAILY.taf, maxW); };
-    let tl = tf(ts);
-    while (tl.length > 9 && ts > 22) { ts -= 2; tl = tf(ts); }
-    if (tl.length > 9) { tl = tl.slice(0, 9); tl[8] = tl[8].replace(/\s+\S*$/, '') + '…'; }
-    ctx.fillStyle = 'rgba(240,236,224,.9)';
-    const tStart = ry + 70;
-    tl.forEach((ln, i) => ctx.fillText(ln, W / 2, tStart + i * ts * 1.7));
+  ctx.font = '700 ' + Math.round(34 * unit) + 'px Amiri, serif';
+  ctx.fillText('سورة ' + DAILY.name + ' — الآية ' + toAr(DAILY.a), W / 2, refY);
+  if (tlines.length) {
+    ctx.fillStyle = 'rgba(240,236,224,.94)';
+    ctx.font = '400 ' + tsize + 'px Amiri, serif';
+    tlines.forEach((ln, i) => ctx.fillText(ln, W / 2, tafTop + tsize * 1.55 * (i + 0.5)));
   }
-  ctx.fillStyle = 'rgba(255,255,255,.45)';
-  ctx.font = '24px CairoUI, sans-serif';
-  ctx.fillText('النص من quran.com • التفسير الميسّر', W / 2, H - 70);
+  ctx.fillStyle = 'rgba(255,255,255,.5)';
+  ctx.font = Math.round(24 * unit) + 'px CairoUI, sans-serif';
+  ctx.fillText('النص من quran.com • التفسير الميسّر', W / 2, creditY);
+}
+
+function imgBgList() {
+  return [{ id: 'grad', name: 'أخضر متدرج' }, { id: 'none', name: 'بدون' }]
+    .concat(PHOTO_DEFS.map(p => ({ id: p.id, name: p.name, thumb: p.thumb })));
+}
+
+function renderImgSwatches() {
+  const box = $('#img-bgs');
+  if (!box) return;
+  box.innerHTML = imgBgList().map(b => {
+    const on = IMG_BG === b.id ? ' on' : '';
+    if (b.thumb) return '<button class="sw ph' + on + '" data-imgbg="' + b.id + '" title="' + b.name + '"><img src="' + b.thumb + '" alt="' + b.name + '"><i>' + b.name + '</i></button>';
+    if (b.id === 'none') return '<button class="sw none' + on + '" data-imgbg="none" title="بدون">⊘<i>بدون</i></button>';
+    return '<button class="sw' + on + '" data-imgbg="grad" title="' + b.name + '" style="background:linear-gradient(135deg,#05130e,#14402f)"><i>أخضر</i></button>';
+  }).join('');
+  box.onclick = async (e) => {
+    const b = e.target.closest('[data-imgbg]'); if (!b) return;
+    IMG_BG = b.dataset.imgbg;
+    renderImgSwatches();
+    if (DAILY) await drawPreview();
+  };
+}
+
+async function openImgSheet() {
+  if (!DAILY) { toast('لسه بيحمّل'); return; }
+  $('#img-sheet').hidden = false;
+  renderImgSwatches();
+  renderImgSizes();
+  await drawPreview();
+}
+function renderImgSizes() {
+  const box = $('#img-sizes');
+  if (!box) return;
+  const opts = [['square', 'مربع ١٠٨٠×١٠٨٠'], ['portrait', 'طولي ١٠٨٠×١٣٥٠'], ['story', 'ستوري ١٠٨٠×١٩٢٠']];
+  box.innerHTML = opts.map(o => '<button class="seg-btn' + (IMG_SIZE === o[0] ? ' active' : '') + '" data-imgsize="' + o[0] + '">' + o[1] + '</button>').join('');
+  box.onclick = async (e) => {
+    const b = e.target.closest('[data-imgsize]'); if (!b) return;
+    IMG_SIZE = b.dataset.imgsize;
+    renderImgSizes();
+    await drawPreview();
+  };
+}
+async function drawPreview() {
+  const pv = $('#img-preview');
+  if (!pv) return;
+  const sz = IMG_SIZES[IMG_SIZE] || IMG_SIZES.portrait;
+  pv.width = 540; pv.height = Math.round(540 * sz[1] / sz[0]);
+  await drawDailyImage(pv, IMG_BG);
+}
+
+async function dailyBlob() {
+  const cv = document.createElement('canvas');
+  const sz = IMG_SIZES[IMG_SIZE] || IMG_SIZES.portrait;
+  cv.width = sz[0]; cv.height = sz[1];
+  await drawDailyImage(cv, IMG_BG);
   const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
-  const name = 'آية-اليوم-' + DAILY.s + '-' + DAILY.a + '.png';
-  const file = new File([blob], name, { type: 'image/png' });
+  return { blob, name: 'آية-اليوم-' + DAILY.s + '-' + DAILY.a + '.png' };
+}
+
+async function downloadDaily() {
+  if (!DAILY) return;
+  const { blob, name } = await dailyBlob();
   const url = URL.createObjectURL(blob);
-  const note = $('#daily-note');
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  const note = $('#img-note');
+  if (note) { note.hidden = false; note.textContent = 'اتحفظت في التنزيلات باسم ' + name; }
+  toast('الصورة نزلت');
+}
+
+async function shareDaily() {
+  if (!DAILY) return;
+  const { blob, name } = await dailyBlob();
+  const file = new File([blob], name, { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'آية اليوم' }); } catch (e) {}
+    try { await navigator.share({ files: [file], title: 'آية اليوم' }); return; } catch (e) {}
   }
-  const a2 = document.createElement('a');
-  a2.href = url; a2.download = name;
-  document.body.appendChild(a2); a2.click(); a2.remove();
-  if (note) { note.hidden = false; note.textContent = 'الصورة اتحفظت في التنزيلات باسم ' + name; }
-  toast('الصورة جاهزة');
+  await downloadDaily();
 }
 
 async function renderHome() {
@@ -443,7 +550,10 @@ async function renderHome() {
   show(pick());
   $('#btn-random').onclick = () => show(pick());
   renderDaily();
-  const di = $('#daily-img'); if (di) di.onclick = dailyImage;
+  const di = $('#daily-img'); if (di) di.onclick = openImgSheet;
+  const ic = $('#img-close'); if (ic) ic.onclick = () => { $('#img-sheet').hidden = true; };
+  const idl = $('#img-dl'); if (idl) idl.onclick = downloadDaily;
+  const ish = $('#img-share'); if (ish) ish.onclick = shareDaily;
   const ds = $('#daily-sound');
   if (ds) ds.onclick = () => { if (DAILY) TTS.speakText(DAILY.text + '. ' + (DAILY.taf || ''), ds); };
   const dop = $('#daily-open');
@@ -907,6 +1017,12 @@ const PHOTO_DEFS = [
     credit: 'Blue Mosque ceiling tiles — Bjørn Christian Tørrissen، رخصة CC BY-SA 3.0، Wikimedia Commons' },
   { id: 'p8', name: 'أقواس مزركشة', file: 'bg/bg-p8.jpg', thumb: 'bg/bg-p8.jpg',
     credit: 'Dargah Hazratbal Shrine, Srinagar — Tethwann---، رخصة CC BY-SA 4.0، Wikimedia Commons' },
+  { id: 'p9', name: 'سماء وغروب', file: 'bg/p9.jpg', thumb: 'bg/p9.jpg',
+    credit: 'Südliche Fröttmaninger Heide — Flocci Nivis، رخصة CC BY 4.0، Wikimedia Commons' },
+  { id: 'p10', name: 'بحر وسماء', file: 'bg/p10.jpg', thumb: 'bg/p10.jpg',
+    credit: 'Cliffs of Moher — Cmccullough، رخصة CC BY-SA 3.0، Wikimedia Commons' },
+  { id: 'p11', name: 'ليل ونجوم', file: 'bg/p11.jpg', thumb: 'bg/p11.jpg',
+    credit: 'Star trails — Speifensender، رخصة CC BY-SA 3.0، Wikimedia Commons' },
   { id: 'pq', name: 'صفحة مصحف', file: 'bg/bg-pq.jpg', thumb: 'bg/bg-pq.jpg',
     credit: 'A Manuscript of Five Sections of a Qur\'an — The Metropolitan Museum of Art، ملكية عامة CC0' }
 ];
