@@ -253,3 +253,9 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 .sheet-card{background:var(--bg2);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:14px;width:100%;max-width:520px;max-height:92vh;overflow:auto}
 .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 #img-preview{width:100%;height:auto;border-radius:14px;display:block;background:#05130e}
+
+/* عدد الآيات في معاينة الصورة */
+.num-in{width:92px;appearance:none;background:var(--surface2);color:var(--fg);border:1px solid var(--line);
+  border-radius:10px;font-family:inherit;font-size:1rem;padding:9px 10px;text-align:center}
+.num-in:focus{outline:2px solid var(--gold);outline-offset:1px}
+#img-ayahhint{align-self:center}
