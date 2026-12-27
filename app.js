@@ -1225,6 +1225,14 @@ function drawHadithList() {
 }
 
 let currentHadith = null;
+const HADITH_LESSONS = {
+  bukhari:  { book: 'شرح صحيح البخاري', sheikh: 'الشيخ ابن عثيمين', id: 'Sahih_Bukhari_alothaymeen' },
+  muslim:   { book: 'شرح صحيح مسلم', sheikh: 'الشيخ ابن عثيمين', id: 'Sahih_Muslim_alothaymeen' },
+  abudawud: { book: 'شرح سنن أبي داود', sheikh: 'الشيخ عبد المحسن العباد', id: 'Sharh_Sunan_Abee-Daawood' },
+  tirmidhi: { book: 'شرح سنن الترمذي', sheikh: 'الشيخ عبد الكريم الخضير', id: 'Sharh_Sunan_Al-Tirmidhi' },
+  nasai:    { book: 'شرح سنن النسائي', sheikh: 'الشيخ عبد المحسن العباد', id: 'Sharh_Sunan_an-Nasai_1' },
+  ibnmajah: { book: 'شرح سنن ابن ماجه', sheikh: 'الشيخ عبد المحسن العباد', id: '096_20210806' }
+};
 async function renderHadithItem(key, num) {
   const b = await getBook(key);
   const h = b.items.find(x => x.n === num);
@@ -1241,8 +1249,15 @@ async function renderHadithItem(key, num) {
     studio.kind = 'hadith'; studio.hadith = { key, num };
     saveStudio(); location.hash = '#studio';
   };
-  const hiBar = $('#hi-copy') && $('#hi-copy').parentNode;
-  if (hiBar && !hiBar.querySelector('[data-tts]')) hiBar.insertAdjacentHTML('afterbegin', ttsBtn(h.t, 'اسمع الحديث'));
+  const les = HADITH_LESSONS[key];
+  const lwrap = $('#hi-lesson-wrap'), lbtn = $('#hi-lesson');
+  if (lwrap && lbtn) {
+    if (les) {
+      lbtn.href = 'https://archive.org/details/' + les.id;
+      lbtn.textContent = '📖 افتح الدرس — ' + les.book + ' (' + les.sheikh + ')';
+      lwrap.hidden = false;
+    } else { lwrap.hidden = true; lbtn.removeAttribute('href'); }
+  }
   $('#hi-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(h.t + '\n\n[' + b.name + ' — ' + toAr(h.n) + ']'); toast('اتنسخ'); }
     catch { toast('مش قادر أنسخ'); }
