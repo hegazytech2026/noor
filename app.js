@@ -791,7 +791,8 @@ function drawBg(ctx, W, H, bgId) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     return;
   }
-  const bg = BGS.find(b => b.id === id) || BGS[10] || BGS[0];
+  const bg = BGS.find(b => b.id === id);
+  if (!bg || !bg.c1) { ctx.fillStyle = '#08120e'; ctx.fillRect(0, 0, W, H); return; }
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, bg.c1); g.addColorStop(1, bg.c2);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
