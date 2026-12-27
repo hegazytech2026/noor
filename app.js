@@ -603,7 +603,7 @@ async function drawCleanCard(cv) {
       }
     }
     best = { size, lines, lh, ah, tsize, tlines };
-    if (!taf || tlines.length * tsize * 1.62 <= room) break;
+    if (!taf || (tlines.length * tsize * 1.62 <= room && tsize >= Math.round(26 * unit))) break;
   }
   if (!best) best = { size: Math.round(40 * unit), lines: [], lh: 0, ah: 0, tsize: 0, tlines: [] };
   const tafH = best.tlines.length ? best.tlines.length * best.tsize * 1.62 : 0;
