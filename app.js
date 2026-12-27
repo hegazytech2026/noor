@@ -294,7 +294,7 @@ async function route() {
   const raw = decodeURIComponent(location.hash.replace(/^#/, '')) || 'home';
   const [name, a, b] = raw.split('/');
   try {
-    if (name === 'mushaf') { showView('mushaf'); initMushaf(+a || 1); return; }
+    if (name === 'mushaf') { showView('mushaf'); initMushaf(a ? +a : 0); return; }
     if (name === 'surah') { showView('surah'); await renderSurah(+a, +b || 0); return; }
     if (name === 'book') { showView('book'); await renderBook(a); return; }
     if (name === 'hadithitem') { showView('hadithitem'); await renderHadithItem(a, +b); return; }
@@ -553,7 +553,7 @@ async function drawCleanCard(cv) {
     const right = W / 2 + totalW / 2;
     ctx.fillStyle = '#111111';
     ctx.fillText(headText, left + tw / 2, hY);
-    drawCrescent(ctx, right - cresR, hY - hSize * 0.05, cresR, '#d9b45c', '#ffffff');
+    drawCrescent(ctx, right - cresR, hY - hSize * 0.05, cresR, accentHex(), '#ffffff');
   }
   // الآية: قياس فعلي + تصغير لحد ما تدخل
   const top = H * 0.255;
@@ -571,7 +571,7 @@ async function drawCleanCard(cv) {
   const startY = top + (avail - blockH) / 2 + lh / 2;
   ctx.fillStyle = '#0d0d0d';
   ctx.font = '700 ' + size + 'px Amiri, serif';
-  lines.forEach((ln, i) => ayDrawLine(ctx, ln, W / 2, startY + lh * i, size, '#a8823a', '#0d0d0d', '700', 'Amiri, serif'));
+  lines.forEach((ln, i) => ayDrawLine(ctx, ln, W / 2, startY + lh * i, size, accentHex(), '#0d0d0d', '700', 'Amiri, serif'));
 }
 
 async function drawDailyImage(cv, bgId) {
@@ -604,7 +604,7 @@ async function drawDailyImage(cv, bgId) {
     ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
   }
   const inset = W * 0.045;
-  ctx.strokeStyle = 'rgba(217,184,98,.55)'; ctx.lineWidth = Math.max(2, W * 0.0028);
+  ctx.strokeStyle = accentRgb('.55'); ctx.lineWidth = Math.max(2, W * 0.0028);
   if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(inset, inset, W - inset * 2, H - inset * 2, W * 0.026); ctx.stroke(); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
   const maxW = W - inset * 2 - W * 0.075;
@@ -664,15 +664,15 @@ async function drawDailyImage(cv, bgId) {
   else ctx.fillRect(scrimX, scrimTop, W - scrimX * 2, scrimBottom - scrimTop);
   ctx.restore();
 
-  ctx.fillStyle = 'rgba(217,184,98,.95)';
+  ctx.fillStyle = accentRgb('.95');
   ctx.font = '700 ' + Math.round(34 * unit) + 'px Amiri, serif';
   ctx.fillText('نور • آية اليوم', W / 2, headerY);
   ctx.fillStyle = '#f8f4e7';
   ctx.font = '700 ' + asize + 'px Amiri, serif';
   ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 14 * unit;
-  alines.forEach((ln, i) => ayDrawLine(ctx, ln, W / 2, contentTop + alh * (i + 0.5), asize, 'rgba(217,184,98,.95)', '#f8f4e7', '700', 'Amiri, serif'));
+  alines.forEach((ln, i) => ayDrawLine(ctx, ln, W / 2, contentTop + alh * (i + 0.5), asize, accentRgb('.95'), '#f8f4e7', '700', 'Amiri, serif'));
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(217,184,98,.95)';
+  ctx.fillStyle = accentRgb('.95');
   ctx.font = '700 ' + Math.round(34 * unit) + 'px Amiri, serif';
   ctx.fillText('سورة ' + DAILY.name + ' — ' + (ca.to > ca.from ? ('الآيات ' + toAr(ca.from) + '–' + toAr(ca.to)) : ('الآية ' + toAr(DAILY.a))), W / 2, refY);
   if (tlines.length) {
@@ -1004,7 +1004,7 @@ let fullAudio = null;
 
 /* ================= المصحف (وضع القراءة بالصفحات) ================= */
 const JUZ_PAGES = [1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582];
-const MUSHAF = { page: 1, verses: [], follow: false, sel: null, marks: [] };
+const MUSHAF = { page: 1, sNum: 1, mode: 'surah', verses: [], follow: false, sel: null, marks: [] };
 
 function loadMarks() { try { MUSHAF.marks = JSON.parse(localStorage.getItem('noor-marks') || '[]'); } catch (e) { MUSHAF.marks = []; } }
 function saveMarks() { try { localStorage.setItem('noor-marks', JSON.stringify(MUSHAF.marks)); } catch (e) {} }
@@ -1012,6 +1012,45 @@ function saveMarks() { try { localStorage.setItem('noor-marks', JSON.stringify(M
 async function getPage(n) {
   const d = await apiGet(QURAN_API + '/verses/by_page/' + n + '?fields=text_uthmani&per_page=300', 'صفحة ' + n);
   return d.verses || [];
+}
+
+function markMushMode(m) {
+  MUSHAF.mode = m;
+  const box = $('#mush-mode');
+  if (box) $$('#mush-mode [data-mushmode]').forEach(b => b.classList.toggle('active', b.dataset.mushmode === m));
+  const sl = document.querySelector('.mush-slider'); if (sl) sl.style.display = m === 'page' ? '' : 'none';
+  const jz = $('#mush-juz'); if (jz) jz.style.display = m === 'page' ? '' : 'none';
+}
+/* السورة كاملة في صفحة واحدة بنفس شكل الكارت (دواير ذهبية) */
+async function renderSurahMushaf(sNum) {
+  const n = Math.min(114, Math.max(1, +sNum || 1));
+  MUSHAF.sNum = n; MUSHAF.page = 0;
+  const chs = await getChapters();
+  const s = chs[n - 1] || { name: '', ayat: 0 };
+  const body = $('#mushaf-body');
+  body.innerHTML = '<div class="note">بنحمّل السورة…</div>';
+  $('#mush-title').textContent = 'سورة ' + s.name;
+  $('#mush-sub').textContent = (s.type || '') + ' • ' + toAr(s.ayat || 0) + ' آية';
+  const ss = $('#mush-surah'); if (ss) ss.value = String(n);
+  let texts;
+  try { texts = await getSurahText(n); } catch (e) { body.innerHTML = '<div class="note">' + esc(e.message) + '</div>'; return; }
+  MUSHAF.verses = texts.map((t, i) => ({ verse_key: n + ':' + (i + 1), verse_number: i + 1, text_uthmani: t }));
+  let html = '<div class="mush-sura">سورة ' + esc(s.name) + '</div>';
+  if (s.basmala && n !== 1 && n !== 9) html += '<div class="mush-bas">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>';
+  html += '<div class="mush-text">';
+  texts.forEach((t, i) => {
+    html += '<span class="mush-ayah" data-k="' + n + ':' + (i + 1) + '">' + esc(t) +
+            ' <span class="mush-num">' + toAr(i + 1) + '</span></span> ';
+  });
+  html += '</div>';
+  body.innerHTML = html;
+  $('#mushaf-tafsir').hidden = true;
+  window.scrollTo({ top: 0 });
+}
+async function setMushMode(m, arg) {
+  markMushMode(m);
+  if (m === 'surah') await renderSurahMushaf(arg || MUSHAF.sNum || 1);
+  else await renderMushaf(arg || MUSHAF.page || 1);
 }
 
 async function renderMushaf(pageNum) {
@@ -1124,6 +1163,8 @@ async function playFromKey(key, follow) {
 
 function initMushaf(page) {
   loadMarks();
+  MUSHAF.mode = page ? 'page' : (MUSHAF.mode || 'surah');
+  markMushMode(MUSHAF.mode);
   getChapters().then(chs => {
     const ss = $('#mush-surah');
     ss.innerHTML = chs.map(c => '<option value="' + c.n + '">' + toAr(c.n) + '. ' + c.name + '</option>').join('');
@@ -1131,11 +1172,24 @@ function initMushaf(page) {
     jz.innerHTML = JUZ_PAGES.map((p, i) => '<option value="' + (i + 1) + '">الجزء ' + toAr(i + 1) + '</option>').join('');
   });
   $('#mush-range').oninput = (e) => { location.hash = '#mushaf/' + e.target.value; };
-  $('#mush-prev').onclick = () => { if (MUSHAF.page > 1) location.hash = '#mushaf/' + (MUSHAF.page - 1); };
-  $('#mush-next').onclick = () => { if (MUSHAF.page < 604) location.hash = '#mushaf/' + (MUSHAF.page + 1); };
+  $('#mush-prev').onclick = () => {
+    if (MUSHAF.mode === 'surah') { if (MUSHAF.sNum > 1) renderSurahMushaf(MUSHAF.sNum - 1); }
+    else if (MUSHAF.page > 1) location.hash = '#mushaf/' + (MUSHAF.page - 1);
+  };
+  $('#mush-next').onclick = () => {
+    if (MUSHAF.mode === 'surah') { if (MUSHAF.sNum < 114) renderSurahMushaf(MUSHAF.sNum + 1); }
+    else if (MUSHAF.page < 604) location.hash = '#mushaf/' + (MUSHAF.page + 1);
+  };
+  const modeBox = $('#mush-mode');
+  if (modeBox) modeBox.onclick = (e) => {
+    const b = e.target.closest('[data-mushmode]');
+    if (!b || b.dataset.mushmode === MUSHAF.mode) return;
+    setMushMode(b.dataset.mushmode);
+  };
   $('#mush-juz').onchange = (e) => { const j = +e.target.value; location.hash = '#mushaf/' + JUZ_PAGES[j - 1]; };
   $('#mush-surah').onchange = async (e) => {
     const s = +e.target.value;
+    if (MUSHAF.mode === 'surah') { renderSurahMushaf(s); return; }
     try {
       const d = await apiGet(QURAN_API + '/verses/by_key/' + s + ':1?fields=page_number', 'بداية السورة');
       location.hash = '#mushaf/' + d.verse.page_number;
@@ -1158,12 +1212,18 @@ function initMushaf(page) {
     const dx = e.changedTouches[0].clientX - x0;
     const dy = e.changedTouches[0].clientY - y0;
     if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      if (dx < 0 && MUSHAF.page < 604) location.hash = '#mushaf/' + (MUSHAF.page + 1);
-      if (dx > 0 && MUSHAF.page > 1) location.hash = '#mushaf/' + (MUSHAF.page - 1);
+      if (MUSHAF.mode === 'surah') {
+        if (dx < 0 && MUSHAF.sNum < 114) renderSurahMushaf(MUSHAF.sNum + 1);
+        if (dx > 0 && MUSHAF.sNum > 1) renderSurahMushaf(MUSHAF.sNum - 1);
+      } else {
+        if (dx < 0 && MUSHAF.page < 604) location.hash = '#mushaf/' + (MUSHAF.page + 1);
+        if (dx > 0 && MUSHAF.page > 1) location.hash = '#mushaf/' + (MUSHAF.page - 1);
+      }
     }
     x0 = null;
   }, { passive: true });
-  renderMushaf(page || 1);
+  if (MUSHAF.mode === 'page') renderMushaf(page || 1);
+  else renderSurahMushaf(MUSHAF.sNum || 1);
 }
 
 /* ---------------- hadith ---------------- */
@@ -1297,13 +1357,59 @@ async function getAyahTimings(mqId, surah) {
   const r = await fetch('https://api.mp3quran.net/v4/recitations/' + mqId + '/surahs/' + surah + '/ayah-timings');
   if (!r.ok) throw new Error('توقيتات القارئ مش متاحة (' + r.status + ')');
   const j = await r.json();
-  const list = ((j.data || {}).ayahs) || [];
+  const data = j.data || {};
+  const list = data.ayahs || [];
   const map = {};
   list.forEach(row => { if (row && row.length >= 3) map[row[0]] = { start: row[1] / 1000, end: row[2] / 1000 }; });
-  TIMINGS.set(key, map);
-  return map;
+  const out = { map, complete: !!data.complete };
+  TIMINGS.set(key, out);
+  return out;
 }
 const reciterById = (id) => RECITERS.find(r => r.id === +id) || RECITERS[0];
+/* ترتيب القرّاء اللي بنجربهم لو القارئ المختار مش عنده توقيتات كاملة للسورة */
+/* كل قارئ لازم يشتغل: لو مفيش توقيتات آية-بآية بنقسّم مدة السورة على الآيات تقريبًا */
+async function timingsSafe(rec, surah) {
+  if (!rec || !rec.mq) return null;
+  try { return await getAyahTimings(rec.mq, surah); } catch (e) { return null; }
+}
+function audioDuration(url) {
+  return new Promise(res => {
+    const a = new Audio();
+    a.preload = 'metadata';
+    let done = false;
+    const fin = (v) => { if (!done) { done = true; res(v); } };
+    a.onloadedmetadata = () => fin(isFinite(a.duration) ? a.duration : 0);
+    a.onerror = () => fin(0);
+    setTimeout(() => fin(0), 12000);
+    a.src = url;
+  });
+}
+/* توقيت تقريبي: بنوزّع مدة التلاوة على الآيات بنسبة طول نص كل آية */
+async function estimateTimings(url, surah, ayatCount) {
+  const dur = await audioDuration(url);
+  if (!dur) return null;
+  let texts = null;
+  try { texts = await getSurahText(surah); } catch (e) { texts = null; }
+  const n = Math.max(1, ayatCount || (texts ? texts.length : 0));
+  const w = [];
+  for (let i = 1; i <= n; i++) {
+    const t = texts && texts[i - 1] ? cleanText(texts[i - 1]) : '';
+    w.push(Math.max(8, t.length || 20));
+  }
+  const total = w.reduce((a, b) => a + b, 0) || 1;
+  const map = {};
+  let acc = 0;
+  for (let i = 0; i < n; i++) {
+    const st = (acc / total) * dur;
+    acc += w[i];
+    map[i + 1] = { start: st, end: (acc / total) * dur };
+  }
+  return map;
+}
+function syncReciterSelects() {
+  try { const fr = $('#full-reciter'); if (fr) fr.value = String(Player.reciter); } catch (e) {}
+  try { const st = $('#st-reciter'); if (st) st.value = String(studio.reciter); } catch (e) {}
+}
 const PHOTOS = {};
 const PHOTO_DEFS = [
   { id: 'p1', name: 'قبة مسجد', file: 'bg/bg-p1.jpg', thumb: 'bg/bg-p1.jpg',
@@ -1555,7 +1661,7 @@ function ayDrawLine(ctx, line, cx, y, size, gold, txtColor, weight, famStr) {
     ctx.beginPath();
     if (bw > size * 0.70 && ctx.roundRect) ctx.roundRect(cxx - bw / 2, cyy - r0, bw, r0 * 2, r0);
     else ctx.arc(cxx, cyy, r0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(217,184,98,.16)';
+    ctx.fillStyle = accentRgb('.16');
     ctx.fill();
     ctx.lineWidth = Math.max(1.1, size * 0.026);
     ctx.strokeStyle = gold;
@@ -1647,7 +1753,7 @@ function drawBg(ctx, W, H, bgId) {
 function drawFrame(ctx, W, H) {
   const inset = W * 0.035, r = W * 0.02;
   ctx.save();
-  ctx.strokeStyle = 'rgba(217,184,98,.45)';
+  ctx.strokeStyle = accentRgb('.45');
   ctx.lineWidth = Math.max(2, W * 0.0035);
   ctx.beginPath();
   const x = inset, y = inset, w = W - inset * 2, h = H - inset * 2;
@@ -1671,7 +1777,7 @@ function drawPage(ctx, W, H, page, progress, fade) {
   drawFrame(ctx, W, H);
   if (page.seg.credit) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(217,184,98,.95)';
+    ctx.fillStyle = accentRgb('.95');
     ctx.font = '700 ' + Math.round(W * 0.045) + 'px ' + fam();
     ctx.fillText(page.seg.creditTitle || 'شكرًا للمشاهدة', W / 2, H * 0.42);
     ctx.fillStyle = '#f4efe2';
@@ -1688,11 +1794,11 @@ function drawPage(ctx, W, H, page, progress, fade) {
   const titleSize = Math.round(W * 0.036);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(217,184,98,.95)';
+  ctx.fillStyle = accentRgb('.95');
   ctx.font = '700 ' + titleSize + 'px ' + fam();
   ctx.fillText(page.seg.top || '', W / 2, L.topTitleY);
   const tw = ctx.measureText(page.seg.top || '').width;
-  ctx.strokeStyle = 'rgba(217,184,98,.35)';
+  ctx.strokeStyle = accentRgb('.35');
   ctx.lineWidth = Math.max(1.5, W * 0.002);
   const lineY = L.topTitleY, gap = W * 0.03, len = W * 0.10;
   ctx.beginPath();
@@ -1713,13 +1819,13 @@ function drawPage(ctx, W, H, page, progress, fade) {
     const by = startY - lh * 0.72;
     if (by > L.textTop - lh * 0.35) {
       ctx.font = '700 ' + bs + 'px ' + fam();
-      ctx.fillStyle = 'rgba(217,184,98,.95)';
+      ctx.fillStyle = accentRgb('.95');
       ctx.fillText(page.seg.basmala, W / 2, by);
       ctx.font = '700 ' + size + 'px ' + fam();
     }
   }
   ctx.fillStyle = '#f8f4e7';
-  page.lines.forEach((ln, i) => ayDrawLine(ctx, ln, W / 2, startY + i * lh, size, 'rgba(217,184,98,.95)', '#f8f4e7', '700', fam()));
+  page.lines.forEach((ln, i) => ayDrawLine(ctx, ln, W / 2, startY + i * lh, size, accentRgb('.95'), '#f8f4e7', '700', fam()));
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
 
   if (page.seg.tafsir && studio.showTafsir && page.part === 1) {
@@ -1743,7 +1849,7 @@ function drawPage(ctx, W, H, page, progress, fade) {
   }
   const refSize = Math.round(W * 0.032);
   ctx.font = '700 ' + refSize + 'px ' + fam();
-  ctx.fillStyle = 'rgba(217,184,98,.95)';
+  ctx.fillStyle = accentRgb('.95');
   ctx.fillText(page.seg.ref || '', W / 2, L.refY);
 
   if (page.seg.grade) {
@@ -1767,7 +1873,7 @@ function drawPage(ctx, W, H, page, progress, fade) {
     ctx.fillText(page.seg.creditLine || '', W / 2, H - H * 0.032);
   }
   const bw = (W - W * 0.035 * 2) * Math.max(0, Math.min(1, progress || 0));
-  ctx.fillStyle = 'rgba(217,184,98,.9)';
+  ctx.fillStyle = accentRgb('.9');
   ctx.fillRect(W - W * 0.035 - bw, H - H * 0.022, bw, Math.max(2, H * 0.0035));
 }
 
@@ -1886,17 +1992,22 @@ const Player = {
     const chs = await getChapters();
     const s = chs[surah - 1];
     this.surah = surah; this.state = 'playing'; this.pos = null; this.timeline = []; this.bar(true);
-    let tm;
-    try { tm = await getAyahTimings(rec.mq, surah); }
-    catch (e) { toast('توقيتات ' + rec.name + ' مش متاحة للسورة دي — جرّب قارئ تاني'); this.state = 'idle'; return; }
-    const first = tm[fromAyah];
-    if (!first) { toast('مفيش توقيت للآية دي'); this.state = 'idle'; return; }
-    const el = new Audio(rec.dir + pad3(surah) + '.mp3');
+    const url = rec.dir + pad3(surah) + '.mp3';
+    const t = await timingsSafe(rec, surah);
+    let tm = t && t.complete ? t.map : null;
+    let approx = false;
+    if (!tm || !tm[fromAyah]) {
+      tm = await estimateTimings(url, surah, s.ayat);
+      approx = !!tm;
+      if (tm) toast('توقيتات ' + rec.name + ' مش متاحة — التزامن تقريبي');
+    }
+    const first = tm ? tm[fromAyah] : null;
+    const el = new Audio(url);
     el.preload = 'auto';
-    el.currentTime = first.start + Math.max(0, offset || 0);
+    el.currentTime = (first ? first.start : 0) + Math.max(0, offset || 0);
     this.el = el;
     const lastA = Math.min(s.ayat, +toAyah || s.ayat);
-    for (let a = fromAyah; a <= lastA; a++) {
+    if (tm) for (let a = fromAyah; a <= lastA; a++) {
       const r = tm[a];
       if (!r) continue;
       this.timeline.push({ ayah: a, start: r.start, end: r.end });
@@ -2171,8 +2282,12 @@ async function buildJob() {
     const rec0 = reciterById(studio.reciter);
     let tm = null;
     if (rec0.mq) {
-      try { tm = await getAyahTimings(rec0.mq, s); }
-      catch (e) { toast('توقيتات ' + rec0.name + ' مش متاحة للسورة دي — رجعنا للقارئ الافتراضي'); studio.reciter = 7; tm = null; }
+      const t0 = await timingsSafe(rec0, s);
+      tm = t0 && t0.complete ? t0.map : null;
+      if (!tm) {
+        tm = await estimateTimings(rec0.dir + pad3(s) + '.mp3', s, sura.ayat);
+        if (tm) toast('توقيتات ' + rec0.name + ' مش متاحة — التزامن تقريبي');
+      }
     }
     const recNow = reciterById(studio.reciter);
     const group = [];
@@ -2741,7 +2856,54 @@ async function refreshPreview() {
   updatePickedHadith();
 }
 
+/* ---------------- المظهر (الثيم) ---------------- */
+const ACCENTS = {
+  gold:     { r: 217, g: 184, b: 98,  hex: '#d9b862' },
+  deepgold: { r: 168, g: 130, b: 58,  hex: '#a8823a' },
+  green:    { r: 106, g: 205, b: 150, hex: '#6acd96' }
+};
+const THEMES = {
+  dark:  { mode: 'dark',  accent: 'gold',     name: 'داكن' },
+  light: { mode: 'light', accent: 'deepgold', name: 'أبيض' },
+  green: { mode: 'dark',  accent: 'green',    name: 'أخضر' }
+};
+let THEME = { id: 'dark' };
+const themeDef = () => THEMES[THEME.id] || THEMES.dark;
+const accentHex = () => ACCENTS[themeDef().accent].hex;
+const accentRgb = (a) => { const c = ACCENTS[themeDef().accent]; return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')'; };
+function loadTheme() {
+  try {
+    const t = localStorage.getItem('noor-theme') || '';
+    if (THEMES[t]) THEME.id = t;
+  } catch (e) {}
+}
+function saveTheme() { try { localStorage.setItem('noor-theme', THEME.id); } catch (e) {} }
+function redrawAll() {
+  try { if (typeof DAILY !== 'undefined' && DAILY && typeof drawPreview === 'function') drawPreview(); } catch (e) {}
+  try {
+    const vs = document.getElementById('view-studio');
+    if (vs && vs.classList.contains('active') && typeof refreshPreview === 'function' && document.getElementById('canvas')) refreshPreview();
+  } catch (e) {}
+}
+function applyTheme() {
+  const d = themeDef();
+  const c = ACCENTS[d.accent];
+  const root = document.documentElement;
+  root.setAttribute('data-theme', d.mode);
+  root.setAttribute('data-accent', THEME.id);
+  root.style.setProperty('--gold', c.hex);
+  root.style.setProperty('--gold-2', 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',.72)');
+  root.style.setProperty('--gold-rgb', c.r + ',' + c.g + ',' + c.b);
+  const box = $('#theme-swatches');
+  if (box) $$('#theme-swatches [data-theme]').forEach(b => b.classList.toggle('active', b.dataset.theme === THEME.id));
+}
+function setTheme(id) { if (!THEMES[id]) return; THEME.id = id; saveTheme(); applyTheme(); redrawAll(); }
+
 /* ---------------- boot ---------------- */
+loadTheme();
+applyTheme();
+const __tw = $('#theme-swatches');
+if (__tw) __tw.onclick = (e) => { const b = e.target.closest('[data-theme]'); if (b) setTheme(b.dataset.theme); };
 route();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
