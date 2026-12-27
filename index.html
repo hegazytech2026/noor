@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 
@@ -34,13 +34,12 @@
     </div>
 
     <div class="panel daily" id="daily-card">
-      <div class="daily-head">
-        <b>آية اليوم</b>
-        <span class="muted small" id="daily-date"></span>
+      <div class="mushaf daily-mush">
+        <div class="mush-sura">آية اليوم • <span id="daily-date"></span></div>
+        <p class="mush-text daily-mush-text"><span id="daily-text">…</span><span class="mush-num" id="daily-num"></span></p>
+        <p class="daily-taf" id="daily-taf">…</p>
+        <p class="mush-foot" id="daily-ref"></p>
       </div>
-      <p class="daily-text" id="daily-text">…</p>
-      <p class="muted small" id="daily-taf">…</p>
-      <p class="daily-ref" id="daily-ref"></p>
       <div class="row">
         <button class="btn primary grow" id="daily-img">اعملها صورة</button>
         <button class="btn ghost" id="daily-sound">🔊 ترتيل</button>
@@ -429,6 +428,6 @@
 </div>
 
 <div id="toast" class="toast" hidden></div>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>
