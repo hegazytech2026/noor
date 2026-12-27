@@ -823,18 +823,21 @@ function drawPage(ctx, W, H, page, progress, fade) {
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
 
   if (page.seg.tafsir && studio.showTafsir && page.part === 1) {
-    const ts = Math.round(size * 0.40);
-    ctx.font = '400 ' + ts + 'px ' + fam();
-    ctx.fillStyle = 'rgba(242,238,226,.80)';
+    const ts = Math.round(size * 0.62);
+    ctx.font = '700 ' + ts + 'px ' + fam();
+    ctx.fillStyle = 'rgba(244,240,228,.95)';
+    ctx.shadowColor = 'rgba(0,0,0,.75)';
+    ctx.shadowBlur = ts * 0.35;
     const tLines = wrapLines(ctx, page.seg.tafsir, L.maxW);
-    let take = tLines.slice(0, 2);
-    if (tLines.length > 2) {
-      let last = take[1];
+    let take = tLines.slice(0, 3);
+    if (tLines.length > 3) {
+      let last = take[2];
       while (last.length > 2 && ctx.measureText(last + '…').width > L.maxW) last = last.slice(0, -1);
-      take[1] = last.replace(/\s+\S*$/, '') + '…';
+      take[2] = last.replace(/\s+\S*$/, '') + '…';
     }
     const endY = startY + (page.lines.length - 1) * lh;
-    take.forEach((ln, i) => ctx.fillText(ln, W / 2, endY + lh * 0.75 + i * ts * 1.65));
+    take.forEach((ln, i) => ctx.fillText(ln, W / 2, endY + lh * 0.62 + i * ts * 1.55));
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
   }
   const refSize = Math.round(W * 0.032);
   ctx.font = '700 ' + refSize + 'px ' + fam();
