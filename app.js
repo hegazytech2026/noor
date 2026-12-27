@@ -1278,6 +1278,9 @@ async function playFromKey(key, follow) {
   const r = mushRange(key);
   MUSHAF.follow = !!follow;
   MUSHAF.sel = key;
+  $$('.mush-ayah.sel').forEach(x => x.classList.remove('sel'));
+  const selEl = document.querySelector('.mush-ayah[data-k="' + key + '"]');
+  if (selEl) selEl.classList.add('sel');
   await Player.play(s, a, 0, r.to, () => {
     setMushPlayBtn(false);
     if (MUSHAF.follow && MUSHAF.mode === 'page' && MUSHAF.page < 604) { location.hash = '#mushaf/' + (MUSHAF.page + 1); }
@@ -1328,7 +1331,13 @@ function initMushaf(page) {
   const body = $('#mushaf-body');
   body.onclick = (e) => {
     const el = e.target.closest('.mush-ayah');
-    if (el) openMushTafsir(el.dataset.k);
+    if (!el) return;
+    playFromKey(el.dataset.k, MUSHAF.mode === 'page');
+  };
+  const tf = $('#mush-taf-btn');
+  if (tf) tf.onclick = () => {
+    const k = MUSHAF.sel || (MUSHAF.verses[0] && MUSHAF.verses[0].verse_key);
+    if (k) openMushTafsir(k); else toast('دوس على آية الأول');
   };
   let x0 = null, y0 = null;
   body.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
