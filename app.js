@@ -2810,28 +2810,35 @@ function initStudio() {
   $('#src-hadith').hidden = studio.kind !== 'hadith';
   const srcDua = $('#src-dua'); if (srcDua) srcDua.hidden = studio.kind !== 'dua';
 
-  surahSel.onchange = () => { studio.ayah.surah = +surahSel.value; studio.ayah.from = 1; studio.ayah.to = 1; $('#st-ayah-from').value = 1; saveStudio(); refreshPreview(); updateDuration(); };
-  $('#st-ayah-from').onchange = (e) => { studio.ayah.from = +e.target.value || 1; saveStudio(); refreshPreview(); updateDuration(); };
-  const bumpCount = (d) => {
-    const cur = Math.max(1, +studio.ayahCount || 1);
-    const v = Math.max(1, Math.min(300, cur + d));
-    studio.ayahCount = v;
-    const ci = $('#st-ayah-count'); if (ci) ci.value = String(v);
-    saveStudio(); refreshPreview(); updateDuration();
+  const ayahMax = async () => {
+    try {
+      const chs = await getChapters();
+      const sura = chs[Math.min(114, Math.max(1, +studio.ayah.surah || 1)) - 1];
+      const from = Math.max(1, +studio.ayah.from || 1);
+      return Math.max(1, (sura ? sura.ayat : 300) - from + 1);
+    } catch (e) { return 300; }
   };
+  const setCount = async (v, warn) => {
+    const max = await ayahMax();
+    const want = +v || 1;
+    const val = Math.max(1, Math.min(max, want));
+    studio.ayahCount = val;
+    const ci = $('#st-ayah-count'); if (ci) ci.value = String(val);
+    saveStudio(); refreshPreview(); updateDuration();
+    if (warn && want > max) toast('من الآية دي لآخر السورة ' + toAr(max) + ' آية بس');
+  };
+  surahSel.onchange = () => { studio.ayah.surah = +surahSel.value; studio.ayah.from = 1; studio.ayah.to = 1; $('#st-ayah-from').value = 1; saveStudio(); setCount(studio.ayahCount, true); };
+  $('#st-ayah-from').onchange = (e) => { studio.ayah.from = +e.target.value || 1; saveStudio(); setCount(studio.ayahCount, true); };
+  const bumpCount = (d) => setCount(Math.max(1, +studio.ayahCount || 1) + d, true);
   const plusB = $('#st-ayah-plus'); if (plusB) plusB.onclick = () => bumpCount(1);
   const minusB = $('#st-ayah-minus'); if (minusB) minusB.onclick = () => bumpCount(-1);
   const cntInp = $('#st-ayah-count');
   if (cntInp) {
     cntInp.value = String(studio.ayahCount || 1);
     cntInp.oninput = (e) => {
-      const v = Math.max(1, Math.min(300, +e.target.value || 1));
-      studio.ayahCount = v; saveStudio(); updateDuration();
+      studio.ayahCount = Math.max(1, +e.target.value || 1); saveStudio(); updateDuration();
     };
-    cntInp.onchange = (e) => {
-      const v = Math.max(1, Math.min(300, +e.target.value || 1));
-      e.target.value = v; studio.ayahCount = v; saveStudio(); refreshPreview(); updateDuration();
-    };
+    cntInp.onchange = (e) => setCount(e.target.value, true);
   }
   const allBtn = $('#st-ayah-all');
   if (allBtn) allBtn.onclick = async () => {
